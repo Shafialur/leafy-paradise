@@ -1,0 +1,602 @@
+/* Hallmark · shape: storefront (offer hero, category explorer, featured grid, pinned story band, contact card) · genre: editorial · theme: custom (the client's brand spec, by request) · job: buy · idea: "every plant sits beside its retail MRP, struck through, so the saving is the first thing you read" · vibe: "warm cream, deep emerald, bougainvillea pink"
+ * paper: oklch(98.2% 0.005 95.1) · accent: oklch(59.2% 0.218 0.6) · display: Fraunces (by request) · body: Plus Jakarta Sans (by request) · hero: headline left, a stack of three catalogue photographs right, the front card carrying its real price · nav: glass bar with a plants menu, live search, wishlist, cart and account · footer: emerald mast, the stacked tagline and two icon links beside four columns (shop, good to know, reach the nursery) · imagery: the shop's own catalogue photographs · signature: the hero's front card, a real plant with its MRP struck beside the Leafy Paradise price
+ * axes: light/roman-serif/chromatic-pink · posture: full palette (field emerald, seal leaf green, signal pink, ink) · surface: absolute · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R3 V4 · weakest: R, the brief asks for parallax, tilt and a pinned band on one page; each is held to transform and opacity and the band owns the only pin */
+/* Hallmark · waive 65 · cream paper with a serif display, pinned by the prompt · the client's brand spec names the cream, Fraunces and both greens */
+/* Hallmark · waive 74 · hexes found in the brief, not picked here · the brand palette the client supplied happens to match stock swatches */
+/* Hallmark · waive 80 · leaf and petal silhouettes in the hero only · the client asked for floating botanical leaves and petals by name */
+/* Hallmark · waive 7b · surface: absolute, set in the stamp · the client asked for crisp white #FFFFFF cards on the cream page */
+/* Hallmark · waive 22 · one zero-chroma value, the white card · pure white is the card colour the client named in the brand spec */
+/* Hallmark · answered F4 · one filled green primary; the mint button is the quieter card action and the red one only confirms a delete */
+/* Hallmark · dismissed 42 · the footer is decided and named in the stamp: the tagline mast, then shop links, the buying rules and the nursery address a plant shop is asked for */
+/* Hallmark · dismissed 49 · both long labels sit on .btn, which sets white-space: nowrap, and were checked on a 360px phone */
+/* Hallmark · answered F8 · the client asked for scroll-linked leaves, a parallax hero and a pinned band together; all move by transform only and stop with the Animations switch */
+/* Hallmark · waive 3 · the grid is the plant catalogue, a true set of products · each card is a plant with its photo and price, and the heart on it is a control */
+/* Hallmark · waive 39b · three picture tiles, each a 4:5 photograph · the category tiles are photographs you press, so they stand as tall as their pictures */
+/* Hallmark · waive 44c · custom run, three nursery photographs as one group · the plants stand together inside the arch, so the middle card sits further from the headline than a lone picture would */
+/* Hallmark · dismissed 58 · the 900px window from y=400 spans the foot of the hero and the whole delivery strip, two sections counted as one screen */
+/* Hallmark · waive 49b · two lines at most, at 320px and in the footer column · the nursery email address is a real address and cannot be shortened */
+/* Hallmark · waive 11 · one tilt per card, on the container · the client asked for mouse-tracked tilt on category and plant cards */
+
+@import "tailwindcss";
+
+@theme {
+  /* Drop Tailwind's stock palette: only the brand tokens below exist. */
+  --color-*: initial;
+
+  /* Surfaces */
+  --color-paper: oklch(98.2% 0.005 95.1);     /* Warm Botanical Cream #FAF9F5 */
+  --color-paper-2: oklch(96.2% 0.009 100);    /* a deeper cream well */
+  --color-surface: oklch(100% 0 0);              /* crisp white cards #FFFFFF */
+  --color-rule: oklch(92.8% 0.006 264.5);     /* hairline #E5E7EB */
+  --color-edge: oklch(62% 0.02 153);          /* input borders, 3:1 on white */
+
+  /* Ink */
+  --color-ink: oklch(25% 0.035 153);
+  --color-ink-2: oklch(38% 0.03 153);
+  --color-muted: oklch(49% 0.02 153);
+
+  /* Botanical greens */
+  --color-field: oklch(39.3% 0.09 152.5);     /* Deep Emerald #14532D */
+  --color-field-2: oklch(33.5% 0.08 152.5);
+  --color-field-ink: oklch(97.5% 0.012 110);
+  --color-field-muted: oklch(87% 0.04 150);
+  --color-leaf: oklch(52.7% 0.137 150.1);     /* Leaf Green #15803D */
+  --color-leaf-deep: oklch(44.8% 0.108 151.3);
+  --color-leaf-ink: oklch(99% 0.01 150);
+  --color-mint: oklch(95.5% 0.035 155);
+
+  /* Bougainvillea pinks */
+  --color-accent: oklch(59.2% 0.218 0.6);     /* Bougainvillea Pink #DB2777 */
+  --color-accent-deep: oklch(52.5% 0.199 4);
+  --color-accent-ink: oklch(100% 0 0);
+  --color-accent-soft: oklch(82% 0.115 348);   /* the pink on deep green, where the full pink is too dark to read */
+  --color-blossom: oklch(94.8% 0.028 342.3);  /* Soft Blossom #FCE7F3 */
+
+  /* States */
+  --color-focus: oklch(52.7% 0.137 150.1);
+  --color-error: oklch(52% 0.19 27);
+  --color-error-soft: oklch(95.5% 0.025 27);
+  --color-warn: oklch(52% 0.12 70);
+  --color-warn-soft: oklch(95.5% 0.045 85);
+  --color-scrim: oklch(25% 0.035 153 / 0.55);
+
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --text-display: clamp(2.75rem, 4.4vw + 1rem, 5rem);
+  --text-display--line-height: 1.03;
+  --text-display--letter-spacing: -0.025em;
+  --text-section: clamp(2rem, 2.2vw + 1.15rem, 3.25rem);
+  --text-section--line-height: 1.08;
+  --text-section--letter-spacing: -0.02em;
+  /* Headings of working pages (listings, checkout, orders): present, without pushing the content down. */
+  --text-page: clamp(1.625rem, 1vw + 1.3rem, 2.25rem);
+  --text-page--line-height: 1.12;
+  --text-page--letter-spacing: -0.015em;
+  --text-title: clamp(1.375rem, 0.6vw + 1.1rem, 1.75rem);
+  --text-title--line-height: 1.2;
+  --text-title--letter-spacing: -0.01em;
+  --text-lead: clamp(1.0625rem, 0.3vw + 1rem, 1.25rem);
+  --text-lead--line-height: 1.55;
+
+  --radius-card: 1.25rem;
+  --radius-inner: 0.875rem;
+  --radius-field: 0.75rem;
+
+  --shadow-soft: 0 1px 2px oklch(25% 0.035 153 / 0.05);
+  --shadow-float: 0 20px 44px -20px oklch(25% 0.035 153 / 0.3);
+  --shadow-glow-leaf: 0 24px 44px -22px oklch(52.7% 0.137 150.1 / 0.5);
+  --shadow-glow-pink: 0 24px 44px -22px oklch(59.2% 0.218 0.6 / 0.42);
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --container-shell: 85rem;
+
+  --animate-shimmer: shimmer 1.6s var(--ease-in-out) infinite;
+
+  @keyframes shimmer {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+}
+
+:root {
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+  --nav-h: calc(var(--spacing) * 18);
+  --bar-h: calc(var(--spacing) * 10);
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+}
+
+@layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+  html {
+    scroll-padding-top: calc(var(--nav-h) + var(--spacing) * 6);
+    scrollbar-color: var(--color-edge) var(--color-paper);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--color-leaf);
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-variation-settings: "SOFT" 60;
+    font-synthesis: none;
+    color: var(--color-field);
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  img,
+  video {
+    max-width: 100%;
+    display: block;
+  }
+  button,
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+  /* Sections that paint the emerald field swap their text and focus colours with it. */
+  .on-field {
+    background: var(--color-field);
+    color: var(--color-field-ink);
+    --color-focus: var(--color-blossom);
+  }
+  .on-field :is(h1, h2, h3, h4) {
+    color: var(--color-field-ink);
+  }
+}
+
+@layer components {
+  .shell {
+    width: 100%;
+    max-width: var(--container-shell);
+    margin-inline: auto;
+    padding-inline: clamp(calc(var(--spacing) * 4), 4vw, calc(var(--spacing) * 16));
+  }
+
+  /* ---- Buttons: rest, hover, active, focus-visible, disabled, busy ---- */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--spacing) * 2);
+    min-height: calc(var(--spacing) * 12);
+    padding-inline: calc(var(--spacing) * 6);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    user-select: none;
+    transition:
+      background-color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out),
+      color var(--dur-short) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn[aria-busy="true"] {
+    cursor: progress;
+  }
+  .btn-sm {
+    min-height: calc(var(--spacing) * 10);
+    padding-inline: calc(var(--spacing) * 4);
+    font-size: 0.9375rem;
+  }
+  /* Keeps a 44px touch target on the compact size. */
+  .btn-sm::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--spacing) * -0.5);
+  }
+  .btn-primary {
+    background: var(--color-leaf);
+    color: var(--color-leaf-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-leaf-deep);
+  }
+  .btn-quiet {
+    background: transparent;
+    color: var(--color-field);
+    border-color: color-mix(in oklab, var(--color-field) 32%, transparent);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--color-mint);
+    border-color: var(--color-leaf);
+  }
+  .btn-soft {
+    background: var(--color-mint);
+    color: var(--color-field);
+  }
+  .btn-soft:hover:not(:disabled) {
+    background: var(--color-leaf);
+    color: var(--color-leaf-ink);
+  }
+  .btn-danger {
+    background: var(--color-error);
+    color: var(--color-accent-ink);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-error) 86%, var(--color-ink));
+  }
+  .on-field .btn-primary {
+    background: var(--color-field-ink);
+    color: var(--color-field);
+  }
+  .on-field .btn-primary:hover:not(:disabled) {
+    background: var(--color-mint);
+  }
+  .on-field .btn-quiet {
+    color: var(--color-field-ink);
+    border-color: color-mix(in oklab, var(--color-field-ink) 40%, transparent);
+  }
+  .on-field .btn-quiet:hover:not(:disabled) {
+    background: var(--color-field-2);
+    border-color: var(--color-field-ink);
+  }
+
+  .icon-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: calc(var(--spacing) * 11);
+    height: calc(var(--spacing) * 11);
+    border-radius: 999px;
+    color: var(--color-ink);
+    background: transparent;
+    transition:
+      background-color var(--dur-short) var(--ease-out),
+      color var(--dur-short) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--color-mint);
+    color: var(--color-field);
+  }
+  .icon-btn:active {
+    transform: translateY(1px);
+  }
+  .icon-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* ---- Form fields ---- */
+  .label {
+    display: block;
+    margin-bottom: calc(var(--spacing) * 1.5);
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-ink-2);
+  }
+  .field {
+    display: block;
+    width: 100%;
+    min-height: calc(var(--spacing) * 12);
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+    border: 1px solid var(--color-edge);
+    border-radius: var(--radius-field);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 1rem;
+    line-height: 1.4;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition: border-color var(--dur-short) var(--ease-out);
+  }
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--color-ink-2);
+  }
+  .field:focus-visible {
+    outline-color: var(--color-focus);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-error);
+  }
+  .field:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .help {
+    min-height: 1lh;
+    margin-top: calc(var(--spacing) * 1);
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  .help[data-tone="error"] {
+    color: var(--color-error);
+  }
+
+  /* ---- Chips: filters and category pills ---- */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    min-height: calc(var(--spacing) * 11);
+    padding-inline: calc(var(--spacing) * 4);
+    border: 1px solid var(--color-rule);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink-2);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    transition:
+      background-color var(--dur-short) var(--ease-out),
+      border-color var(--dur-short) var(--ease-out),
+      color var(--dur-short) var(--ease-out);
+  }
+  .chip:hover {
+    border-color: var(--color-leaf);
+    color: var(--color-field);
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-current="page"],
+  .chip[aria-current="true"] {
+    background: var(--color-field);
+    border-color: var(--color-field);
+    color: var(--color-field-ink);
+  }
+
+  .pill-off {
+    display: inline-flex;
+    align-items: center;
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2.5);
+    border-radius: 999px;
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .price {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--color-leaf);
+  }
+  .mrp {
+    font-variant-numeric: tabular-nums;
+    color: var(--color-muted);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-card);
+  }
+
+  .skeleton {
+    border-radius: var(--radius-inner);
+    background: var(--color-paper-2);
+    animation: var(--animate-shimmer);
+  }
+
+  .glass {
+    background: color-mix(in oklab, var(--color-paper) 80%, transparent);
+    -webkit-backdrop-filter: saturate(1.5) blur(18px);
+    backdrop-filter: saturate(1.5) blur(18px);
+  }
+
+  .link-quiet {
+    color: var(--color-field);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--color-field) 35%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--dur-short) var(--ease-out);
+  }
+  .link-quiet:hover {
+    text-decoration-color: var(--color-field);
+  }
+  .on-field .link-quiet {
+    color: var(--color-field-ink);
+    text-decoration-color: color-mix(in oklab, var(--color-field-ink) 45%, transparent);
+  }
+  .on-field .link-quiet:hover {
+    text-decoration-color: var(--color-field-ink);
+  }
+
+  /* The hero fills the first screen under the nav, and only that screen. */
+  .hero {
+    display: flex;
+    align-items: center;
+    min-height: min(calc(100svh - var(--nav-h) - var(--bar-h)), calc(var(--spacing) * 210));
+  }
+  /* The story band's pinned pane docks under the sticky nav. */
+  .story-pin {
+    top: var(--nav-h);
+    height: calc(100svh - var(--nav-h));
+  }
+
+  /* Panels leave cleanly at the container's left edge and fade out on the right. */
+  .story-viewport {
+    overflow-x: clip;
+    -webkit-mask-image: linear-gradient(90deg, var(--color-ink) calc(100% - var(--spacing) * 28), transparent);
+    mask-image: linear-gradient(90deg, var(--color-ink) calc(100% - var(--spacing) * 28), transparent);
+  }
+
+  /* ---- Admin: denser controls, tables and switches ---- */
+  .field-sm {
+    min-height: calc(var(--spacing) * 10);
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    font-size: 0.9375rem;
+  }
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .table th {
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 3);
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+  .table td {
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 3);
+    border-bottom: 1px solid var(--color-rule);
+    vertical-align: middle;
+  }
+  .table tr:last-child td {
+    border-bottom: 0;
+  }
+  .table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .switch {
+    position: relative;
+    display: inline-block;
+    flex-shrink: 0;
+    width: calc(var(--spacing) * 11);
+    height: calc(var(--spacing) * 6);
+    border-radius: 999px;
+    background: var(--color-edge);
+    transition: background-color var(--dur-short) var(--ease-in-out);
+  }
+  /* 44px touch target around the 24px track. */
+  .switch::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--spacing) * -2.5) 0;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--spacing) * 0.5);
+    inset-inline-start: calc(var(--spacing) * 0.5);
+    width: calc(var(--spacing) * 5);
+    height: calc(var(--spacing) * 5);
+    border-radius: 999px;
+    background: var(--color-surface);
+    transition: transform var(--dur-short) var(--ease-in-out);
+  }
+  .switch[aria-checked="true"] {
+    background: var(--color-leaf);
+  }
+  .switch[data-tone="pink"][aria-checked="true"] {
+    background: var(--color-accent);
+  }
+  .switch[aria-checked="true"]::after {
+    transform: translateX(calc(var(--spacing) * 5));
+  }
+  .on-field .switch {
+    background: color-mix(in oklab, var(--color-field-ink) 35%, transparent);
+  }
+  .on-field .switch[aria-checked="true"] {
+    background: var(--color-blossom);
+  }
+  .on-field .switch[aria-checked="true"]::after {
+    background: var(--color-field);
+  }
+  .switch:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/*
+ * Reduced motion. The device setting is the default; the footer's Animations
+ * switch (MotionContext) can override it either way by putting .motion-on or
+ * .motion-off on <html>.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-on) *:not(.keep-motion),
+  html:not(.motion-on) *:not(.keep-motion)::before,
+  html:not(.motion-on) *:not(.keep-motion)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html.motion-off *:not(.keep-motion),
+html.motion-off *:not(.keep-motion)::before,
+html.motion-off *:not(.keep-motion)::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

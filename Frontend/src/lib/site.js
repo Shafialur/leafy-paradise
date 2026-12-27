@@ -1,0 +1,43 @@
+/** Brand and owner details shown across the storefront. */
+const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER || '918147439467').replace(/\D/g, '');
+
+export const site = {
+  name: 'Leafy Paradise',
+  tagline: 'Plants Bring Life to Your Space',
+  taglineWords: ['Plants', 'Greenery', 'Good Vibes'],
+  owner: 'Moumita Mondal',
+  phoneDisplay: '+91 81474 39467',
+  phoneHref: 'tel:+918147439467',
+  email: 'moumitam1003@gmail.com',
+  emailHref: 'mailto:moumitam1003@gmail.com',
+  locationLines: ['District North 24 Parganas', 'West Bengal 743287'],
+  instagramHandle: 'leafy.paradise.in',
+  instagramUrl: 'https://www.instagram.com/leafy.paradise.in',
+  // The courier that carries every order, and the page where a tracking ID is entered.
+  courier: { name: 'DTDC', trackUrl: 'https://www.dtdc.com/track-your-shipment/' },
+  whatsappNumber,
+  serviceNote: 'Pan-India, safe nursery dispatch and delivery',
+};
+
+/** wa.me link that opens a chat with the nursery, optionally with a prefilled message. */
+export function whatsappLink(text) {
+  const base = `https://wa.me/${site.whatsappNumber}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+/** wa.me link to any Indian mobile number (used by the admin to message a customer). */
+export function whatsappTo(phone, text) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 10) digits = `91${digits}`;
+  const base = `https://wa.me/${digits}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+/**
+ * How buying works, in the nursery's own terms. Every page that mentions
+ * payment or returns reads these, so the wording stays the same everywhere.
+ */
+export const policy = {
+  payment: 'Payment comes before dispatch, by QR code on WhatsApp.',
+  returns: "Plants are living things, so we can't take returns.",
+};

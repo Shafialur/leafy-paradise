@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.hallmark/
+npm-debug.log*
+.DS_Store
