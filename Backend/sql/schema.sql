@@ -168,13 +168,16 @@ CREATE TABLE IF NOT EXISTS offers (
 -- ---------------------------------------------------------------------------
 -- site_visits: one row per visit to the shop, read by the admin's Visitors page.
 -- A visit is one stretch of browsing: after 30 minutes away, the next page
--- opens a new one. Nothing personal is kept: no name, no phone number and no
--- IP address. visitor_id is a random code the browser makes for itself, so
+-- opens a new one. visitor_id is a random code the browser makes for itself, so
 -- the same phone coming back tomorrow counts as one visitor with two visits.
+-- A guest's visit holds nothing personal: no name, no phone number and no IP
+-- address. When the customer was signed in, user_id points at their account,
+-- which is how the admin sees a name beside the visit.
 CREATE TABLE IF NOT EXISTS site_visits (
   id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   session_id     CHAR(32) NOT NULL,              -- random hex, one per visit
   visitor_id     CHAR(32) NOT NULL,              -- random hex, one per browser
+  user_id        INT UNSIGNED NULL,              -- the signed-in customer, NULL for a guest
   started_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_seen_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   active_seconds INT UNSIGNED NOT NULL DEFAULT 0,       -- time with the shop open and in use
@@ -186,5 +189,6 @@ CREATE TABLE IF NOT EXISTS site_visits (
   PRIMARY KEY (id),
   UNIQUE KEY uq_visits_session (session_id),
   KEY idx_visits_started (started_at),
-  KEY idx_visits_seen (last_seen_at)
+  KEY idx_visits_seen (last_seen_at),
+  KEY idx_visits_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

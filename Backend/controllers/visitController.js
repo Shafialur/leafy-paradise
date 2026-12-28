@@ -3,12 +3,15 @@
  *
  * The shop's pages call POST /api/visits a few times during a visit. Each call
  * carries two random codes (one for the visit, one for the browser), the time
- * spent so far and the number of pages opened. Nothing personal is stored: no
- * name, no phone number, no IP address.
+ * spent so far and the number of pages opened. A guest's visit holds nothing
+ * personal: no name, no phone number, no IP address. A signed-in customer's
+ * call also carries their sign-in, and the visit is then linked to their
+ * account, so the admin sees who it was.
  *
  * Counting must never get in a shopper's way, so this file answers before it
  * touches the database and swallows every error.
  */
+const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const { query } = require('../config/db');
 const { istDate, istDayStart } = require('../utils/ist');
@@ -108,6 +111,44 @@ function mayWrite(sessionId, now) {
   return true;
 }
 
+/**
+ * Who sent the note: { id, admin } for a signed-in account, null for a guest.
+ * The page sends its sign-in token inside the note (a header would cost every
+ * visit an extra request). Only a token this server signed is believed, so
+ * nobody can pass as another customer.
+ */
+function accountOf(token) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 600) return null;
+  try {
+    const payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] });
+    const id = Number(payload.sub);
+    if (!Number.isInteger(id) || id < 1) return null;
+    return { id, admin: payload.role === 'admin' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Names need the user_id column, which `npm run init-db` adds to a database
+ * made before this feature. Until it is there, visits are counted as before,
+ * without names, so updating the code first can never break the shop.
+ */
+let namesOn = false;
+let namesCheckedAt = 0;
+
+async function namesReady() {
+  if (namesOn) return true;
+  if (Date.now() - namesCheckedAt < 60000) return false;
+  namesCheckedAt = Date.now();
+  const rows = await query(
+    `SELECT 1 FROM information_schema.columns
+      WHERE table_schema = DATABASE() AND table_name = 'site_visits' AND column_name = 'user_id'`
+  );
+  namesOn = rows.length > 0;
+  return namesOn;
+}
+
 let lastErrorLog = 0;
 
 /** POST /api/visits (public). Always answers 204, whatever was sent. */
@@ -137,6 +178,10 @@ async function recordVisit(req, res) {
     const visitorId = body.v;
     if (typeof sessionId !== 'string' || typeof visitorId !== 'string') return;
     if (!HEX_ID.test(sessionId) || !HEX_ID.test(visitorId)) return;
+
+    // The owner's own browsing is never a customer visit.
+    const account = accountOf(body.u);
+    if (account && account.admin) return;
     if (!mayWrite(sessionId, Date.now())) return;
 
     const seconds = wholeNumber(body.t, 0, MAX_VISIT_SECONDS);
@@ -144,29 +189,45 @@ async function recordVisit(req, res) {
     const pages = wholeNumber(body.p, 1, 500);
     const path = (typeof body.path === 'string' && body.path.startsWith('/') ? body.path : '/').slice(0, 120);
 
+    const values = [
+      sessionId,
+      visitorId,
+      -firstSeconds,
+      firstSeconds,
+      pages,
+      path,
+      sourceOf(body.ref, body.from, userAgent),
+      deviceOf(userAgent),
+      body.back ? 1 : 0,
+    ];
+
     // On a repeat call, time only grows, and never beyond the clock time since the visit began.
-    await query(
-      `INSERT INTO site_visits
-         (session_id, visitor_id, started_at, last_seen_at, active_seconds, page_views, landing_path, source, device, is_returning)
-       VALUES (?, ?, TIMESTAMPADD(SECOND, ?, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         active_seconds = LEAST(GREATEST(active_seconds, ?), TIMESTAMPDIFF(SECOND, started_at, CURRENT_TIMESTAMP) + 15),
+    const grow = `active_seconds = LEAST(GREATEST(active_seconds, ?), TIMESTAMPDIFF(SECOND, started_at, CURRENT_TIMESTAMP) + 15),
          page_views = GREATEST(page_views, ?),
-         last_seen_at = CURRENT_TIMESTAMP`,
-      [
-        sessionId,
-        visitorId,
-        -firstSeconds,
-        firstSeconds,
-        pages,
-        path,
-        sourceOf(body.ref, body.from, userAgent),
-        deviceOf(userAgent),
-        body.back ? 1 : 0,
-        seconds,
-        pages,
-      ]
-    );
+         last_seen_at = CURRENT_TIMESTAMP`;
+
+    if (await namesReady()) {
+      // A visit that begins as a guest takes the customer's name once they sign in, and keeps it after they sign out.
+      const userId = account ? account.id : null;
+      await query(
+        `INSERT INTO site_visits
+           (session_id, visitor_id, started_at, last_seen_at, active_seconds, page_views, landing_path, source, device, is_returning, user_id)
+         VALUES (?, ?, TIMESTAMPADD(SECOND, ?, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           ${grow},
+           user_id = COALESCE(?, user_id)`,
+        [...values, userId, seconds, pages, userId]
+      );
+    } else {
+      await query(
+        `INSERT INTO site_visits
+           (session_id, visitor_id, started_at, last_seen_at, active_seconds, page_views, landing_path, source, device, is_returning)
+         VALUES (?, ?, TIMESTAMPADD(SECOND, ?, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           ${grow}`,
+        [...values, seconds, pages]
+      );
+    }
   } catch (err) {
     // At most one line a minute in the log, so a database hiccup cannot flood it.
     if (Date.now() - lastErrorLog > 60000) {
@@ -204,15 +265,76 @@ async function periodTotals(from, to) {
   };
 }
 
+const LEAD_LIMIT = 30;
+const NAMES_SHOWN = 4;
+
+/**
+ * Signed-in customers who visited since `from`, latest first, each with their
+ * contact details, order count and what is waiting in their cart and wishlist.
+ */
+async function customersSince(from) {
+  const rows = await query(
+    `SELECT u.id, u.name, u.email,
+            COALESCE(NULLIF(u.phone, ''), (SELECT o.phone FROM orders o WHERE o.user_id = u.id ORDER BY o.created_at DESC, o.id DESC LIMIT 1)) AS phone,
+            t.visits, t.seconds, t.last_seen_at,
+            (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status <> 'Cancelled') AS orders
+       FROM (SELECT user_id, COUNT(*) AS visits, COALESCE(SUM(active_seconds), 0) AS seconds, MAX(last_seen_at) AS last_seen_at
+               FROM site_visits
+              WHERE user_id IS NOT NULL AND started_at >= ?
+              GROUP BY user_id) t
+       JOIN users u ON u.id = t.user_id
+      WHERE u.role = 'customer'
+      ORDER BY t.last_seen_at DESC, u.id
+      LIMIT ${LEAD_LIMIT}`,
+    [from]
+  );
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.id);
+  const [cart, saved] = await Promise.all([
+    query(
+      `SELECT c.user_id, p.name FROM cart_items c JOIN products p ON p.id = c.product_id
+        WHERE c.user_id IN (?) ORDER BY c.updated_at DESC, c.id DESC`,
+      [ids]
+    ),
+    query(
+      `SELECT w.user_id, p.name FROM wishlist w JOIN products p ON p.id = w.product_id
+        WHERE w.user_id IN (?) ORDER BY w.created_at DESC, w.id DESC`,
+      [ids]
+    ),
+  ]);
+  const namesFor = (list, id) => list.filter((row) => row.user_id === id).map((row) => row.name);
+
+  return rows.map((row) => {
+    const inCart = namesFor(cart, row.id);
+    const inWishlist = namesFor(saved, row.id);
+    return {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      phone: row.phone || null,
+      visits: Number(row.visits),
+      seconds: Number(row.seconds),
+      last_seen_at: row.last_seen_at,
+      orders: Number(row.orders),
+      cart: inCart.slice(0, NAMES_SHOWN),
+      cart_count: inCart.length,
+      saved: inWishlist.slice(0, NAMES_SHOWN),
+      saved_count: inWishlist.length,
+    };
+  });
+}
+
 /** GET /api/admin/visitors */
 async function getVisitorStats(req, res) {
+  const named = await namesReady();
   const today = istDate();
   const todayStart = istDayStart(today);
   const tomorrowStart = new Date(todayStart.getTime() + DAY_MS);
   const daysAgo = (n) => new Date(todayStart.getTime() - n * DAY_MS);
   const monthStart = daysAgo(29);
 
-  const [todayTotals, yesterdayTotals, weekTotals, monthTotals, nowRows, dailyRows, sources, devices, landings, recent, firstRows] =
+  const [todayTotals, yesterdayTotals, weekTotals, monthTotals, nowRows, dailyRows, sources, devices, landings, recent, firstRows, customers, nowNames] =
     await Promise.all([
       periodTotals(todayStart, tomorrowStart),
       periodTotals(daysAgo(1), todayStart),
@@ -248,11 +370,27 @@ async function getVisitorStats(req, res) {
           WHERE started_at >= ? GROUP BY landing_path ORDER BY visits DESC, landing_path LIMIT 6`,
         [monthStart]
       ),
+      // A deleted account, or the owner's, leaves the visit as a guest's.
       query(
-        `SELECT started_at, active_seconds, page_views, landing_path, source, device, is_returning
-           FROM site_visits ORDER BY started_at DESC, id DESC LIMIT 12`
+        named
+          ? `SELECT v.started_at, v.active_seconds, v.page_views, v.landing_path, v.source, v.device, v.is_returning, u.name AS customer
+               FROM site_visits v
+               LEFT JOIN users u ON u.id = v.user_id AND u.role = 'customer'
+              ORDER BY v.started_at DESC, v.id DESC LIMIT 12`
+          : `SELECT started_at, active_seconds, page_views, landing_path, source, device, is_returning, NULL AS customer
+               FROM site_visits ORDER BY started_at DESC, id DESC LIMIT 12`
       ),
       query('SELECT MIN(started_at) AS first_at FROM site_visits'),
+      named ? customersSince(monthStart) : [],
+      named
+        ? query(
+            `SELECT DISTINCT u.id, u.name
+               FROM site_visits v
+               JOIN users u ON u.id = v.user_id AND u.role = 'customer'
+              WHERE v.last_seen_at >= TIMESTAMPADD(MINUTE, -5, CURRENT_TIMESTAMP)
+              ORDER BY u.name, u.id LIMIT 8`
+          )
+        : [],
     ]);
 
   const byDay = new Map(dailyRows.map((row) => [row.day, row]));
@@ -272,7 +410,10 @@ async function getVisitorStats(req, res) {
 
   res.json({
     on_site_now: Number(nowRows[0].n),
+    on_site_names: nowNames.map((row) => row.name),
     counting_since: firstRows[0].first_at,
+    // False only on a database that `npm run init-db` has not yet updated.
+    names_ready: named,
     periods: [
       { key: 'today', label: 'Today', ...todayTotals },
       { key: 'yesterday', label: 'Yesterday', ...yesterdayTotals },
@@ -283,7 +424,9 @@ async function getVisitorStats(req, res) {
     sources: counted(sources, 'source'),
     devices: counted(devices, 'device'),
     landings: counted(landings, 'path'),
+    customers,
     recent: recent.map((row) => ({
+      customer: row.customer || null,
       started_at: row.started_at,
       seconds: Number(row.active_seconds),
       pages: Number(row.page_views),

@@ -31,6 +31,13 @@ const ADDED_COLUMNS = [
     column: 'unit_retail',
     ddl: 'ALTER TABLE order_items ADD COLUMN unit_retail DECIMAL(10,2) NULL AFTER unit_price',
   },
+  {
+    table: 'site_visits',
+    column: 'user_id',
+    ddl: 'ALTER TABLE site_visits ADD COLUMN user_id INT UNSIGNED NULL AFTER visitor_id',
+    // TiDB cannot index a column inside the statement that adds it, so the index follows on its own.
+    then: 'ALTER TABLE site_visits ADD KEY idx_visits_user (user_id)',
+  },
 ];
 
 /** The launch offer. Added once, when the offers table is first created. */
@@ -78,9 +85,10 @@ async function main() {
     const hadOffers = await tableExists(conn, 'offers');
     await conn.query(schema);
 
-    for (const { table, column, ddl } of ADDED_COLUMNS) {
+    for (const { table, column, ddl, then } of ADDED_COLUMNS) {
       if (await columnExists(conn, table, column)) continue;
       await conn.query(ddl);
+      if (then) await conn.query(then);
       console.log(`Added column ${table}.${column}`);
     }
 
