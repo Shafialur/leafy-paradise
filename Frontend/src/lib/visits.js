@@ -1,15 +1,19 @@
 /**
- * Anonymous visitor counting for the admin's Visitors page.
+ * Visitor counting for the admin's Visitors page.
  *
  * While someone browses the shop, this sends the server a small note a few
  * times: two random codes (one for this visit, one for this browser), the
- * seconds spent so far and the number of pages opened. No name, phone number
- * or address is sent, and nothing here can slow down or break a page: every
- * step is wrapped so a failure is silent.
+ * seconds spent so far and the number of pages opened. A guest's note carries
+ * no name, phone number or address. When a customer is signed in, the note
+ * also carries their sign-in, so the owner can see which customer visited
+ * (the sign-in box tells customers so). Nothing here can slow down or break a
+ * page: every step is wrapped so a failure is silent.
  *
  * Not counted: the owner (any browser that has signed in as admin), the admin
  * pages, automated browsers, and the developer's local copy of the site.
  */
+import { tokenStore } from './api';
+
 const ENDPOINT = `${(import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '')}/visits`;
 
 const VISITOR_KEY = 'lp_visitor';
@@ -22,12 +26,14 @@ const IDLE_MS = 60 * 1000; // no touch, scroll or key for this long: the clock s
 const TICK_SECONDS = 5;
 const MAX_SECONDS = 4 * 60 * 60;
 const REPORT_AT = [10, 30, 60]; // seconds of browsing at which a note is sent; after that, every minute
+const SERVER_GAP_MS = 2500; // the server skips a second note from the same visit inside two seconds
 
 let visitorId = null;
 let visit = null;
 let lastActive = 0;
 let reportedSeconds = -1;
 let reportedPages = 0;
+let reportedAt = 0;
 let listening = false;
 
 function read(key) {
@@ -101,9 +107,10 @@ function beginVisit(path) {
     last: Date.now(),
     seconds: 0,
     pages: 1,
-    path,
-    ref: document.referrer || '',
-    from: query.get('from') || query.get('utm_source') || '',
+    path: path.slice(0, 120),
+    // Kept short: the server reads only the site name, and a note has a size limit.
+    ref: (document.referrer || '').slice(0, 300),
+    from: (query.get('from') || query.get('utm_source') || '').slice(0, 40),
     back: returning,
   };
   reportedSeconds = -1;
@@ -111,11 +118,22 @@ function beginVisit(path) {
   save();
 }
 
+/** The signed-in customer's token, or nothing for a guest. */
+function signIn() {
+  try {
+    return tokenStore.get() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function report() {
   if (!visit) return;
   reportedSeconds = visit.seconds;
   reportedPages = visit.pages;
+  reportedAt = Date.now();
   const body = JSON.stringify({
+    u: signIn(),
     s: visit.id,
     v: visitorId,
     t: visit.seconds,
@@ -181,6 +199,23 @@ function listen() {
     else touch();
   });
   window.addEventListener('pagehide', flush);
+}
+
+/** Call when a customer signs in part-way through a visit, so the visit takes their name at once. */
+export function customerSignedIn() {
+  try {
+    if (!visit || !countable()) return;
+    // Right after another note this one would be skipped by the server, so it waits its turn.
+    window.setTimeout(() => {
+      try {
+        report();
+      } catch {
+        // Counting is never worth an error on the page.
+      }
+    }, Math.max(0, reportedAt + SERVER_GAP_MS - Date.now()));
+  } catch {
+    // Counting is never worth an error on the page.
+  }
 }
 
 /** Call on every page of the shop a customer opens. The first call starts (or resumes) the visit. */

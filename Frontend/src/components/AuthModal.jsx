@@ -5,6 +5,7 @@ import { Eye, EyeOff, LoaderCircle, X } from 'lucide-react';
 import { LogoMark } from './Logo';
 import useDialog from '../hooks/useDialog';
 import { useAuth } from '../context/AuthContext';
+import { site } from '../lib/site';
 
 const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 const TABS = [
@@ -23,7 +24,8 @@ export default function AuthModal() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [googleWidth, setGoogleWidth] = useState(320);
+  // A first guess from the screen (the box has 80px of padding around it on a phone); measured exactly once open.
+  const [googleWidth, setGoogleWidth] = useState(() => Math.min(400, Math.max(200, window.innerWidth - 80)));
 
   // Every opening starts clean, on the tab the caller asked for.
   useEffect(() => {
@@ -35,10 +37,10 @@ export default function AuthModal() {
     setShowPassword(false);
   }, [modal.open, modal.tab]);
 
-  // Google's button takes a pixel width, so match it to the panel.
+  // Google's button takes a pixel width (200 to 400), so match it to the panel.
   useEffect(() => {
     if (!modal.open || !googleBox.current) return;
-    setGoogleWidth(Math.min(400, Math.floor(googleBox.current.clientWidth)));
+    setGoogleWidth(Math.min(400, Math.max(200, Math.floor(googleBox.current.clientWidth))));
   }, [modal.open]);
 
   const update = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }));
@@ -86,7 +88,7 @@ export default function AuthModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.2, ease: [0.7, 0, 0.84, 0] } }}
             transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
-            className="card relative w-full max-w-md p-6 shadow-float sm:p-8"
+            className="card relative w-full min-w-0 max-w-md p-6 shadow-float sm:p-8"
           >
             <button type="button" className="icon-btn absolute right-3 top-3" onClick={closeAuth} aria-label="Close sign in">
               <X size={22} aria-hidden="true" />
@@ -102,7 +104,7 @@ export default function AuthModal() {
 
             {GOOGLE_ENABLED && (
               <>
-                <div ref={googleBox} className="mt-6 flex min-h-11 justify-center">
+                <div ref={googleBox} className="mt-6 flex min-h-11 justify-center overflow-hidden">
                   <GoogleLogin
                     onSuccess={(response) => run(() => signInWithGoogle(response.credential))}
                     onError={() => setError('Google sign-in did not finish. Please try again.')}
@@ -222,6 +224,10 @@ export default function AuthModal() {
                 {tab === 'signin' ? 'Sign in' : 'Create account'}
               </button>
             </form>
+
+            <p className="mt-4 text-sm text-muted" data-visit-notice>
+              While you are signed in, we note your visits to the shop, and {site.ownerFirst} may message you with plant suggestions.
+            </p>
           </motion.div>
         </div>
       )}

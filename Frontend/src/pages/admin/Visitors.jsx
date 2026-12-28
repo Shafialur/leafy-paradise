@@ -1,10 +1,19 @@
 import { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Mail, RefreshCw } from 'lucide-react';
+import WhatsAppIcon from '../../components/WhatsAppIcon';
 import useApi from '../../hooks/useApi';
 import useTitle from '../../hooks/useTitle';
 import { formatDate, plural } from '../../lib/format';
 import { istDay, istTime, shiftDay } from '../../lib/orderText';
+import { site, whatsappTo } from '../../lib/site';
 import { EmptyRow, ErrorRow, PageHeader, TableSkeleton } from './ui';
+
+const inWords = new Intl.ListFormat('en-IN', { style: 'long', type: 'conjunction' });
+
+/** "Peace Lily and ZZ Plant", or "Peace Lily, ZZ Plant and 3 more" when only some of the names are known. */
+function named(names, count = names.length) {
+  return inWords.format(count > names.length ? [...names, `${count - names.length} more`] : names);
+}
 
 const dayName = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -76,6 +85,7 @@ export default function Visitors() {
 
 function Report({ data }) {
   const onSite = data.on_site_now;
+  const here = data.on_site_names || [];
 
   return (
     <>
@@ -83,7 +93,14 @@ function Report({ data }) {
         {onSite > 0 ? (
           <>
             <strong className="tabular font-semibold text-leaf">{onSite}</strong> {onSite === 1 ? 'person is' : 'people are'} on the shop
-            right now.
+            right now
+            {here.length > 0 && (
+              <>
+                {here.length >= onSite ? ': ' : ', including '}
+                <strong className="font-semibold text-ink">{named(here)}</strong>
+              </>
+            )}
+            .
           </>
         ) : (
           'Nobody is on the shop right now.'
@@ -117,6 +134,8 @@ function Report({ data }) {
         </p>
       </section>
 
+      <Customers rows={data.customers || []} ready={data.names_ready !== false} />
+
       <DayChart days={data.daily} />
 
       <div className="mt-5 grid grid-cols-1 gap-3 @4xl:grid-cols-3">
@@ -141,6 +160,8 @@ function Report({ data }) {
                   {when(visit.started_at)}
                 </p>
                 <p className="truncate text-sm text-muted">
+                  <span className={visit.customer ? 'font-semibold text-ink-2' : ''}>{visit.customer || 'Guest'}</span>
+                  {', '}
                   {[
                     SOURCE_NAMES[visit.source] || visit.source,
                     visit.device,
@@ -159,6 +180,126 @@ function Report({ data }) {
         </p>
       </section>
     </>
+  );
+}
+
+const CUSTOMERS_SHOWN = 8;
+
+/**
+ * Customers who browsed while signed in: the only visitors a shop can name.
+ * Each row has what is needed to follow up: how to reach them, whether they
+ * have ordered, and what is waiting in their cart and wishlist.
+ */
+function Customers({ rows, ready }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, CUSTOMERS_SHOWN);
+
+  return (
+    <section className="mt-5" aria-labelledby="customers-title" data-customers>
+      <h2 id="customers-title" className="font-sans text-lg font-semibold text-ink">
+        Signed-in customers
+      </h2>
+      <p className="text-sm text-muted">
+        Last 30 days, latest first. A name shows only when the customer was signed in while browsing; everyone else is a guest.
+      </p>
+
+      {rows.length === 0 ? (
+        <div className="card mt-3">
+          <EmptyRow title={ready ? 'No signed-in customer has visited yet' : 'Names are not switched on yet'}>
+            {ready
+              ? 'Everyone so far browsed as a guest. A website cannot see a guest’s name: it appears here once they sign in.'
+              : 'The database needs its update first: run npm run init-db in the Backend folder.'}
+          </EmptyRow>
+        </div>
+      ) : (
+        <ul className="card mt-3 divide-y divide-rule">
+          {shown.map((customer) => (
+            <CustomerRow key={customer.id} customer={customer} />
+          ))}
+        </ul>
+      )}
+
+      {rows.length > CUSTOMERS_SHOWN && (
+        <button type="button" className="btn btn-sm btn-quiet mt-3" onClick={() => setAll((open) => !open)} aria-expanded={all}>
+          {all ? 'Show fewer' : `Show all ${rows.length} customers`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function CustomerRow({ customer }) {
+  const first = customer.name.split(' ')[0];
+  const cart = customer.cart_count > 0 ? named(customer.cart, customer.cart_count) : '';
+  const saved = customer.saved_count > 0 ? named(customer.saved, customer.saved_count) : '';
+  const hello = `Hi ${first}, this is ${site.ownerFirst} from ${site.name}.`;
+  const message = cart ? `${hello} Your cart still has ${cart}. Shall I help you finish the order?` : `${hello} Can I help you choose a plant?`;
+
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3" data-customer={customer.id}>
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-semibold text-ink">{customer.name}</span>
+          {customer.orders > 0 ? (
+            <span className="text-sm text-muted">{plural(customer.orders, 'order')}</span>
+          ) : (
+            <span className="inline-flex items-center rounded-full bg-blossom px-2.5 py-1 text-sm font-semibold leading-none text-accent-deep">
+              No order yet
+            </span>
+          )}
+        </p>
+        <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-2">
+          {customer.phone ? (
+            <a className="link-quiet tabular" href={`tel:${customer.phone.replace(/[^\d+]/g, '')}`}>
+              {customer.phone}
+            </a>
+          ) : (
+            <span className="text-muted">No phone number yet</span>
+          )}
+          <span className="min-w-0 break-all">{customer.email}</span>
+        </p>
+        {cart && (
+          <p className="mt-1 text-sm text-ink-2">
+            <span className="font-semibold">In cart:</span> {cart}
+          </p>
+        )}
+        {saved && (
+          <p className="mt-1 text-sm text-ink-2">
+            <span className="font-semibold">Saved:</span> {saved}
+          </p>
+        )}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-3">
+        <p className="text-sm">
+          <span className="block font-semibold text-ink-2">{when(customer.last_seen_at)}</span>
+          <span className="block text-muted">
+            {plural(customer.visits, 'visit')}, {duration(customer.seconds)} in all
+          </span>
+        </p>
+        {customer.phone ? (
+          <a
+            className="btn btn-sm btn-soft"
+            href={whatsappTo(customer.phone, message)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Message ${customer.name} on WhatsApp`}
+          >
+            <WhatsAppIcon size={16} />
+            Message
+          </a>
+        ) : (
+          <a
+            className="btn btn-sm btn-quiet"
+            href={`mailto:${customer.email}?subject=${encodeURIComponent(site.name)}&body=${encodeURIComponent(message)}`}
+            aria-label={`Email ${customer.name}`}
+          >
+            <Mail size={16} aria-hidden="true" />
+            Email
+          </a>
+        )}
+      </div>
+    </li>
   );
 }
 
