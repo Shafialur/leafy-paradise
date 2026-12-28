@@ -5,6 +5,7 @@ import Products from './Products';
 import Categories from './Categories';
 import Orders from './Orders';
 import Offers from './Offers';
+import Visitors from './Visitors';
 
 /**
  * The owner dashboard. Loaded as its own bundle the first time an admin opens
@@ -19,6 +20,7 @@ export default function AdminApp() {
         <Route path="categories" element={<Categories />} />
         <Route path="orders" element={<Orders />} />
         <Route path="offers" element={<Offers />} />
+        <Route path="visitors" element={<Visitors />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
     </Routes>

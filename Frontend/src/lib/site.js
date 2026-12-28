@@ -6,6 +6,7 @@ export const site = {
   tagline: 'Plants Bring Life to Your Space',
   taglineWords: ['Plants', 'Greenery', 'Good Vibes'],
   owner: 'Moumita Mondal',
+  ownerFirst: 'Moumita',
   phoneDisplay: '+91 81474 39467',
   phoneHref: 'tel:+918147439467',
   email: 'moumitam1003@gmail.com',
@@ -23,6 +24,18 @@ export const site = {
 export function whatsappLink(text) {
   const base = `https://wa.me/${site.whatsappNumber}`;
   return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+/**
+ * Opens WhatsApp for a plant that is sold out: the shopper asks when it is
+ * back and for something like it, which gives the nursery a reason to reply
+ * with what is in stock.
+ */
+export function soldOutAsk(plant) {
+  const url = `${window.location.origin}/plant/${plant.slug}`;
+  return whatsappLink(
+    `Hi ${site.ownerFirst}, I wanted the ${plant.name} but it is sold out on ${site.name}. When will it be back? Until then, can you suggest a plant like it?\n${url}`
+  );
 }
 
 /** wa.me link to any Indian mobile number (used by the admin to message a customer). */

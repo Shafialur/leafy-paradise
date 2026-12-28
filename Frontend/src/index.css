@@ -267,6 +267,17 @@
     background: var(--color-leaf);
     color: var(--color-leaf-ink);
   }
+  /* The way back in from a sold-out plant: pink, so it reads as a different act from "Add". */
+  .btn-blossom {
+    background: var(--color-blossom);
+    color: var(--color-accent-deep);
+    border-color: color-mix(in oklab, var(--color-accent) 28%, transparent);
+  }
+  .btn-blossom:hover:not(:disabled) {
+    background: var(--color-accent);
+    color: var(--color-accent-ink);
+    border-color: var(--color-accent);
+  }
   .btn-danger {
     background: var(--color-error);
     color: var(--color-accent-ink);
@@ -410,6 +421,28 @@
     font-weight: 600;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Sold out: a dark band across the foot of a card photo, and the same note as a tag on the large photo. */
+  .sold-band,
+  .sold-tag {
+    background: color-mix(in oklab, var(--color-ink) 88%, transparent);
+    color: var(--color-field-ink);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .sold-band {
+    padding-block: calc(var(--spacing) * 2);
+    font-size: 0.9375rem;
+  }
+  .sold-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3.5);
+    border-radius: 999px;
+    font-size: 0.9375rem;
     white-space: nowrap;
   }
 

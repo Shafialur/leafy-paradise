@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
-import { Droplets, Heart, LoaderCircle, ShoppingBag, Sun } from 'lucide-react';
+import { Droplets, Heart, HeartCrack, LoaderCircle, ShoppingBag, Sun } from 'lucide-react';
 import Tilt from './Tilt';
 import PlantImage from './PlantImage';
+import WhatsAppIcon from './WhatsAppIcon';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { rupees } from '../lib/format';
 import { sunShort, waterShort } from '../lib/care';
+import { soldOutAsk } from '../lib/site';
 
 export default function ProductCard({ product, priority = false, glow = 'leaf' }) {
   const { add, isBusy } = useCart();
@@ -19,17 +21,25 @@ export default function ProductCard({ product, priority = false, glow = 'leaf' }
 
   return (
     <Tilt glow={glow}>
-      <article className="card relative flex h-full flex-col p-2 shadow-soft">
-        <Link to={`/plant/${product.slug}`} className="block rounded-inner" tabIndex={-1} aria-hidden="true">
+      <article className="card relative flex h-full flex-col p-2 shadow-soft" data-sold-out={soldOut || undefined}>
+        <Link to={`/plant/${product.slug}`} className="relative block overflow-hidden rounded-inner" tabIndex={-1} aria-hidden="true">
           <PlantImage
             src={product.image_url}
             alt=""
             priority={priority}
             className="aspect-4/5 rounded-inner"
+            imgClassName={soldOut ? 'grayscale-70' : ''}
           />
+          {/* The colour drains from a plant that is gone, and a band says so across the photo. */}
+          {soldOut && (
+            <>
+              <span className="absolute inset-0 bg-paper/25" />
+              <span className="sold-band absolute inset-x-0 bottom-0">Sold out</span>
+            </>
+          )}
         </Link>
 
-        {product.discount_percent > 0 && (
+        {product.discount_percent > 0 && !soldOut && (
           <span className="pill-off absolute left-4 top-4">{product.discount_percent}% off</span>
         )}
 
@@ -77,8 +87,14 @@ export default function ProductCard({ product, priority = false, glow = 'leaf' }
           {product.in_stock && product.stock_qty <= 5 && (
             <p className="tabular text-sm font-semibold text-accent-deep">Only {product.stock_qty} left</p>
           )}
+          {soldOut && (
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-accent-deep">
+              <HeartCrack size={16} className="shrink-0" aria-hidden="true" />
+              You missed this one
+            </p>
+          )}
 
-          <div className="mt-auto flex items-end justify-between gap-2 pt-1">
+          <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-1">
             <p className="flex flex-col leading-tight">
               {product.discount_percent > 0 && (
                 <span className="mrp text-sm">
@@ -91,21 +107,34 @@ export default function ProductCard({ product, priority = false, glow = 'leaf' }
                 {rupees(product.selling_price)}
               </span>
             </p>
-            <button
-              type="button"
-              className="btn btn-soft btn-sm"
-              disabled={soldOut || busy}
-              aria-busy={busy}
-              aria-label={soldOut ? `${product.name} is sold out` : `Add ${product.name} to cart`}
-              onClick={() => add(product)}
-            >
-              {busy ? (
-                <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <ShoppingBag size={16} aria-hidden="true" />
-              )}
-              {soldOut ? 'Sold out' : 'Add'}
-            </button>
+            {soldOut ? (
+              <a
+                className="btn btn-blossom btn-sm"
+                href={soldOutAsk(product)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${product.name} is sold out. Ask on WhatsApp when it is back`}
+              >
+                <WhatsAppIcon size={16} />
+                Ask for it
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-soft btn-sm"
+                disabled={busy}
+                aria-busy={busy}
+                aria-label={`Add ${product.name} to cart`}
+                onClick={() => add(product)}
+              >
+                {busy ? (
+                  <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <ShoppingBag size={16} aria-hidden="true" />
+                )}
+                Add
+              </button>
+            )}
           </div>
         </div>
       </article>

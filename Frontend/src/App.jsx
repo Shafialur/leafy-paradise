@@ -10,6 +10,7 @@ import { WishlistProvider } from './context/WishlistContext';
 import StoreLayout from './components/StoreLayout';
 import ScrollToTop from './components/ScrollToTop';
 import AuthModal from './components/AuthModal';
+import VisitTracker from './components/VisitTracker';
 import Home from './pages/Home';
 import CatalogPage from './pages/CatalogPage';
 import ProductPage from './pages/ProductPage';
@@ -42,6 +43,7 @@ export default function App() {
               <CartProvider>
                 <WishlistProvider>
                   <ScrollToTop />
+                  <VisitTracker />
                   <Routes>
                     <Route element={<StoreLayout />}>
                       <Route index element={<Home />} />

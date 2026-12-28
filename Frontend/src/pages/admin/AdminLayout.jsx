@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router';
-import { ClipboardList, Gift, LayoutDashboard, LogOut, Sprout, Store, Tags } from 'lucide-react';
+import { ClipboardList, Footprints, Gift, LayoutDashboard, LogOut, Sprout, Store, Tags } from 'lucide-react';
 import { LogoMark } from '../../components/Logo';
 import { useAuth } from '../../context/AuthContext';
 
@@ -9,6 +9,7 @@ const TABS = [
   { to: '/admin/categories', label: 'Categories', icon: Tags },
   { to: '/admin/orders', label: 'Orders', icon: ClipboardList },
   { to: '/admin/offers', label: 'Offers', icon: Gift },
+  { to: '/admin/visitors', label: 'Visitors', icon: Footprints },
 ];
 
 /** Sidebar on desktop, bottom tabs on phones. */
@@ -93,14 +94,14 @@ export default function AdminLayout() {
         className="fixed inset-x-0 bottom-0 z-(--z-sticky-nav) border-t border-rule bg-surface lg:hidden"
         aria-label="Admin sections"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {TABS.map(({ to, end, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}
                 end={end}
                 className={({ isActive }) =>
-                  `flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-150 ${
+                  `flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 text-[0.6875rem] font-semibold transition-colors duration-150 ${
                     isActive ? 'text-leaf' : 'text-muted'
                   }`
                 }

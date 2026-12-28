@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, CircleAlert, Droplets, Gauge, Gift, Heart, LoaderCircle, Minus, Plus, PackageX, ShoppingBag, Sun, Truck, X, ZoomIn } from 'lucide-react';
+import { Check, CircleAlert, Droplets, Gauge, Gift, Heart, HeartCrack, LoaderCircle, Minus, Plus, PackageX, ShoppingBag, Sun, Truck, X, ZoomIn } from 'lucide-react';
 import useApi from '../hooks/useApi';
 import useDialog from '../hooks/useDialog';
 import useTitle from '../hooks/useTitle';
@@ -15,7 +15,7 @@ import { ErrorState } from '../components/StateBlocks';
 import NotFound from './NotFound';
 import { rupees } from '../lib/format';
 import { sized, srcSet } from '../lib/image';
-import { policy, site, whatsappLink } from '../lib/site';
+import { policy, site, soldOutAsk, whatsappLink } from '../lib/site';
 
 const LEVELS = { Easy: 1, Moderate: 2, Expert: 3 };
 const LEVEL_NOTES = {
@@ -78,7 +78,7 @@ function ProductView({ plant }) {
 
       <div className="mt-4 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-6">
-          <ZoomPhoto src={photo} alt={`${plant.name} plant`} discount={plant.discount_percent} />
+          <ZoomPhoto src={photo} alt={`${plant.name} plant`} discount={plant.discount_percent} soldOut={soldOut} />
           {photos.length > 1 && (
             <ul className="mt-3 flex gap-3" aria-label="More photos">
               {photos.map((url) => (
@@ -134,59 +134,65 @@ function ProductView({ plant }) {
               </Link>
             )}
 
-            <StockLine plant={plant} />
+            {soldOut ? (
+              <SoldOut plant={plant} saved={saved} onToggle={() => toggle(plant)} />
+            ) : (
+              <>
+                <StockLine plant={plant} />
 
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center rounded-full border border-edge bg-surface">
-                <button
-                  type="button"
-                  className="icon-btn size-12"
-                  disabled={soldOut || quantity <= 1}
-                  onClick={() => setQuantity((n) => Math.max(1, n - 1))}
-                  aria-label="Reduce quantity"
-                >
-                  <Minus size={18} aria-hidden="true" />
-                </button>
-                <span className="tabular w-8 text-center font-semibold" aria-live="polite" aria-label={`Quantity ${quantity}`}>
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  className="icon-btn size-12"
-                  disabled={soldOut || quantity >= maxQty}
-                  onClick={() => setQuantity((n) => Math.min(maxQty, n + 1))}
-                  aria-label="Increase quantity"
-                >
-                  <Plus size={18} aria-hidden="true" />
-                </button>
-              </div>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <div className="inline-flex items-center rounded-full border border-edge bg-surface">
+                    <button
+                      type="button"
+                      className="icon-btn size-12"
+                      disabled={quantity <= 1}
+                      onClick={() => setQuantity((n) => Math.max(1, n - 1))}
+                      aria-label="Reduce quantity"
+                    >
+                      <Minus size={18} aria-hidden="true" />
+                    </button>
+                    <span className="tabular w-8 text-center font-semibold" aria-live="polite" aria-label={`Quantity ${quantity}`}>
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      className="icon-btn size-12"
+                      disabled={quantity >= maxQty}
+                      onClick={() => setQuantity((n) => Math.min(maxQty, n + 1))}
+                      aria-label="Increase quantity"
+                    >
+                      <Plus size={18} aria-hidden="true" />
+                    </button>
+                  </div>
 
-              <button
-                type="button"
-                className="btn btn-primary order-3 w-full sm:order-2 sm:w-auto sm:min-w-44 sm:flex-1"
-                disabled={soldOut || busy}
-                aria-busy={busy}
-                onClick={() => add(plant, quantity)}
-              >
-                {busy ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ShoppingBag size={18} aria-hidden="true" />}
-                {soldOut ? 'Sold out' : 'Add to cart'}
-              </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary order-3 w-full sm:order-2 sm:w-auto sm:min-w-44 sm:flex-1"
+                    disabled={busy}
+                    aria-busy={busy}
+                    onClick={() => add(plant, quantity)}
+                  >
+                    {busy ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ShoppingBag size={18} aria-hidden="true" />}
+                    Add to cart
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => toggle(plant)}
-                aria-pressed={saved}
-                aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-                className={`icon-btn order-2 ml-auto size-12 border border-edge bg-surface sm:order-3 sm:ml-0 ${saved ? 'text-accent' : 'text-ink-2'}`}
-              >
-                <Heart size={20} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
-              </button>
-            </div>
+                  <button
+                    type="button"
+                    onClick={() => toggle(plant)}
+                    aria-pressed={saved}
+                    aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+                    className={`icon-btn order-2 ml-auto size-12 border border-edge bg-surface sm:order-3 sm:ml-0 ${saved ? 'text-accent' : 'text-ink-2'}`}
+                  >
+                    <Heart size={20} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+                  </button>
+                </div>
 
-            <a className="btn btn-quiet mt-3 w-full" href={enquiry} target="_blank" rel="noopener noreferrer">
-              <WhatsAppIcon size={18} />
-              Enquire on WhatsApp
-            </a>
+                <a className="btn btn-quiet mt-3 w-full" href={enquiry} target="_blank" rel="noopener noreferrer">
+                  <WhatsAppIcon size={18} />
+                  Enquire on WhatsApp
+                </a>
+              </>
+            )}
 
             <ul className="mt-6 space-y-3 border-t border-rule pt-6 text-ink-2">
               <li className="flex items-start gap-3">
@@ -258,24 +264,62 @@ function ProductView({ plant }) {
           {savings > 0 && <span className="mrp text-sm">{rupees(plant.retail_price)}</span>}
           <span className="price text-xl">{rupees(plant.selling_price)}</span>
         </p>
-        <button type="button" className="btn btn-primary min-w-0 flex-1" disabled={soldOut || busy} aria-busy={busy} onClick={() => add(plant, quantity)}>
-          {busy ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ShoppingBag size={18} aria-hidden="true" />}
-          {soldOut ? 'Sold out' : 'Add to cart'}
+        {soldOut ? (
+          <a className="btn btn-primary min-w-0 flex-1" href={soldOutAsk(plant)} target="_blank" rel="noopener noreferrer">
+            <WhatsAppIcon size={18} />
+            Ask when it’s back
+          </a>
+        ) : (
+          <button type="button" className="btn btn-primary min-w-0 flex-1" disabled={busy} aria-busy={busy} onClick={() => add(plant, quantity)}>
+            {busy ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ShoppingBag size={18} aria-hidden="true" />}
+            Add to cart
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Takes the place of the buy controls when none are left. It names the loss,
+ * then gives three ways forward: ask on WhatsApp, keep it in the wishlist, or
+ * look at plants like it.
+ */
+function SoldOut({ plant, saved, onToggle }) {
+  let similar = '/plants';
+  if (plant.category) similar = `/category/${plant.category.slug}`;
+  if (plant.category && plant.subcategory) similar += `/${plant.subcategory.slug}`;
+
+  return (
+    <div className="mt-5" data-sold-out-panel>
+      <div className="rounded-card bg-blossom p-5">
+        <h2 className="flex items-start gap-2 text-title text-accent-deep">
+          <HeartCrack size={24} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Sold out. You missed this one.
+        </h2>
+        <p className="mt-2 text-ink-2">
+          Every {plant.name} we had has gone to a new home. Ask {site.ownerFirst} when the next batch arrives, or let her
+          suggest one like it.
+        </p>
+        <a className="btn btn-primary mt-4 w-full" href={soldOutAsk(plant)} target="_blank" rel="noopener noreferrer">
+          <WhatsAppIcon size={18} />
+          Ask when it’s back
+        </a>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-3">
+        <button type="button" className="btn btn-quiet min-w-0 flex-1" onClick={onToggle} aria-pressed={saved}>
+          <Heart size={18} aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+          {saved ? 'Saved to wishlist' : 'Save to wishlist'}
         </button>
+        <Link className="btn btn-quiet min-w-0 flex-1" to={similar}>
+          See similar plants
+        </Link>
       </div>
     </div>
   );
 }
 
 function StockLine({ plant }) {
-  if (!plant.in_stock) {
-    return (
-      <p className="mt-4 flex items-center gap-2 font-semibold text-error">
-        <CircleAlert size={18} aria-hidden="true" />
-        Out of stock
-      </p>
-    );
-  }
   if (plant.stock_qty <= 5) {
     return (
       <p className="mt-4 flex items-center gap-2 font-semibold text-warn">
@@ -293,7 +337,7 @@ function StockLine({ plant }) {
 }
 
 /** Hover to magnify under the pointer; click or tap to open the photo full screen. */
-function ZoomPhoto({ src, alt, discount }) {
+function ZoomPhoto({ src, alt, discount, soldOut = false }) {
   const boxRef = useRef(null);
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState('50% 50%');
@@ -335,13 +379,17 @@ function ZoomPhoto({ src, alt, discount }) {
               fetchPriority="high"
               onError={() => setFailed(true)}
               style={{ transformOrigin: origin }}
-              className={`absolute inset-0 size-full object-cover transition-transform duration-200 ease-out ${zoomed ? 'scale-200' : 'scale-100'}`}
+              className={`absolute inset-0 size-full object-cover transition-transform duration-200 ease-out ${zoomed ? 'scale-200' : 'scale-100'} ${soldOut ? 'grayscale-70' : ''}`}
             />
           ) : (
             <span className="absolute inset-0 grid place-items-center text-muted">Photo coming soon</span>
           )}
         </button>
-        {discount > 0 && <span className="pill-off pointer-events-none absolute left-4 top-4 text-sm">{discount}% off</span>}
+        {soldOut ? (
+          <span className="sold-tag pointer-events-none absolute left-4 top-4">Sold out</span>
+        ) : (
+          discount > 0 && <span className="pill-off pointer-events-none absolute left-4 top-4 text-sm">{discount}% off</span>
+        )}
         {src && !failed && (
           <span className="pointer-events-none absolute bottom-4 right-4 grid size-11 place-items-center rounded-full bg-surface text-ink-2 shadow-soft">
             <ZoomIn size={20} aria-hidden="true" />
