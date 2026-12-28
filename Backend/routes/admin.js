@@ -6,12 +6,14 @@ const categories = require('../controllers/adminCategoryController');
 const orders = require('../controllers/adminOrderController');
 const { uploadImage } = require('../controllers/uploadController');
 const offers = require('../controllers/offerController');
+const visits = require('../controllers/visitController');
 
 const router = Router();
 
 router.use(requireAuth, requireAdmin);
 
 router.get('/stats', orders.getStats);
+router.get('/visitors', visits.getVisitorStats);
 
 router.get('/products', products.listProducts);
 router.get('/products/:id', products.getProduct);

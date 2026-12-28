@@ -164,3 +164,27 @@ CREATE TABLE IF NOT EXISTS offers (
   PRIMARY KEY (id),
   KEY idx_offers_active (is_active, min_plants)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- site_visits: one row per visit to the shop, read by the admin's Visitors page.
+-- A visit is one stretch of browsing: after 30 minutes away, the next page
+-- opens a new one. Nothing personal is kept: no name, no phone number and no
+-- IP address. visitor_id is a random code the browser makes for itself, so
+-- the same phone coming back tomorrow counts as one visitor with two visits.
+CREATE TABLE IF NOT EXISTS site_visits (
+  id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  session_id     CHAR(32) NOT NULL,              -- random hex, one per visit
+  visitor_id     CHAR(32) NOT NULL,              -- random hex, one per browser
+  started_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  active_seconds INT UNSIGNED NOT NULL DEFAULT 0,       -- time with the shop open and in use
+  page_views     SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  landing_path   VARCHAR(120) NOT NULL DEFAULT '/',     -- the first page they opened
+  source         VARCHAR(30) NOT NULL DEFAULT 'Direct', -- Instagram, WhatsApp, Google, Direct, ...
+  device         VARCHAR(10) NOT NULL DEFAULT 'Phone',  -- Phone, Tablet or Computer
+  is_returning   BOOLEAN NOT NULL DEFAULT FALSE,        -- this browser has been here before
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_visits_session (session_id),
+  KEY idx_visits_started (started_at),
+  KEY idx_visits_seen (last_seen_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -3,25 +3,13 @@ const { query, withTransaction } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const v = require('../utils/validate');
 const { loadOrders } = require('../utils/format');
+const { IST, istDate, istDayStart } = require('../utils/ist');
 
 const STATUSES = ['Pending', 'Confirmed', 'Dispatched', 'Delivered', 'Cancelled'];
 const ACTIVE_STATUSES = ['Pending', 'Confirmed', 'Dispatched'];
 
-// The nursery works on Indian time, so "today" and every date filter mean an
-// Indian calendar day, wherever the server and the database happen to run.
-const IST = 'Asia/Kolkata';
-const istDateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit' });
+// "Today" and every date filter mean an Indian calendar day (see utils/ist.js).
 const istTimeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: IST, hour: '2-digit', minute: '2-digit', hour12: false });
-
-/** YYYY-MM-DD in India for a moment in time. */
-function istDate(date = new Date()) {
-  return istDateFormat.format(date);
-}
-
-/** The instant an Indian calendar day begins. */
-function istDayStart(day) {
-  return new Date(`${day}T00:00:00+05:30`);
-}
 
 function parseDay(value, field) {
   const day = v.queryValue(value);
