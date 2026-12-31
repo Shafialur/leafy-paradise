@@ -22,6 +22,14 @@ app.use(
   })
 );
 
+// Razorpay signs the exact bytes it sends, so this one route reads its body raw.
+// It must sit above the JSON parser, which would otherwise consume the body first.
+app.post(
+  '/api/payments/razorpay/webhook',
+  express.raw({ type: () => true, limit: '200kb' }),
+  require('./controllers/paymentController').razorpayWebhook
+);
+
 app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', (req, res) => {

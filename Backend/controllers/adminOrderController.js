@@ -119,6 +119,7 @@ async function exportOrders(req, res) {
   const header = [
     'Order code', 'Date', 'Time', 'Status', 'Customer', 'Phone', 'Address', 'City', 'PIN code',
     'Plants', 'Plant count', 'MRP total', 'Order total', 'Customer saved', 'Free gift', 'DTDC tracking ID', 'Note',
+    'Paid online', 'Paid online by', 'Razorpay payment ID',
   ];
   const rows = orders.map((o) => {
     const placed = new Date(o.created_at);
@@ -140,6 +141,10 @@ async function exportOrders(req, res) {
       o.gift_note,
       o.tracking_id,
       o.notes,
+      // Filled only for orders paid through Razorpay; WhatsApp payments leave these empty.
+      o.payment.amount,
+      o.payment.method,
+      o.payment.payment_id,
     ];
   });
 

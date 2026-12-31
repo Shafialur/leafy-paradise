@@ -89,6 +89,14 @@ async function createOrder(req, res) {
     const totalRetail = round2(lines.reduce((sum, l) => sum + Number(l.retail_price) * l.quantity, 0));
     const totalAmount = round2(lines.reduce((sum, l) => sum + Number(l.selling_price) * l.quantity, 0));
 
+    // The cart and checkout pages stop a small order kindly, long before this. This is the rule itself.
+    if (totalAmount < env.minOrderAmount) {
+      throw new HttpError(
+        400,
+        `Orders start at ${rupees(env.minOrderAmount)}. Add plants worth ${rupees(round2(env.minOrderAmount - totalAmount))} more to place this one.`
+      );
+    }
+
     // Offers are judged on the whole order, e.g. any 3 plants earn a free one.
     const plantCount = lines.reduce((sum, l) => sum + l.quantity, 0);
     const offers = await evaluateOffers(plantCount, (sql, params) => conn.query(sql, params).then(([rows]) => rows));

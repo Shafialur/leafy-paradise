@@ -1,6 +1,8 @@
+const env = require('../config/env');
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const v = require('../utils/validate');
+const { onlineEnabled } = require('../utils/payments');
 
 const COLUMNS = 'id, title, description, min_plants, gift_label, is_active, created_at';
 
@@ -26,12 +28,21 @@ async function loadOffer(id) {
   return formatOffer(row);
 }
 
-/** GET /api/offers  The offers customers can earn right now. */
+/**
+ * GET /api/offers  The offers customers can earn right now.
+ * Every page loads this once, so it also carries the two buying rules the
+ * pages word themselves around: the smallest order, and whether paying online
+ * is switched on.
+ */
 async function listOffers(req, res) {
-  const rows = await query(
-    'SELECT id, title, description, min_plants, gift_label FROM offers WHERE is_active = 1 ORDER BY min_plants, id'
-  );
-  res.json({ offers: rows });
+  const [rows, onlinePayment] = await Promise.all([
+    query('SELECT id, title, description, min_plants, gift_label FROM offers WHERE is_active = 1 ORDER BY min_plants, id'),
+    onlineEnabled(),
+  ]);
+  res.json({
+    offers: rows,
+    checkout: { min_order_amount: env.minOrderAmount, online_payment: onlinePayment },
+  });
 }
 
 /** GET /api/admin/offers  Every offer, including the ones switched off. */

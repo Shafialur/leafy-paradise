@@ -1,3 +1,4 @@
+const env = require('../config/env');
 const { query } = require('../config/db');
 const HttpError = require('../utils/httpError');
 const v = require('../utils/validate');
@@ -7,6 +8,47 @@ const { evaluateOffers } = require('../utils/offers');
 const MAX_QTY_PER_ITEM = 50;
 
 const round2 = (n) => Math.round(n * 100) / 100;
+
+const SUGGESTIONS = 3;
+
+/**
+ * Where this cart stands against the smallest order the shop accepts, or null
+ * when there is no such rule.
+ *   { amount, remaining, reached, suggestions }
+ * A cart that is short also gets a few plants to close the gap with: first the
+ * ones that finish it in a single add, the best-fitting price first, then the
+ * ones that come closest. Plants already in the cart are left out, their
+ * quantity buttons are right there.
+ */
+async function minimumFor(totalAmount, cartRows) {
+  const amount = env.minOrderAmount;
+  if (!(amount > 0)) return null;
+
+  const remaining = Math.max(0, round2(amount - totalAmount));
+  const minimum = { amount, remaining, reached: remaining === 0, suggestions: [] };
+  if (minimum.reached || cartRows.length === 0) return minimum;
+
+  const inCart = cartRows.map((r) => r.product_id);
+  const rows = await query(
+    `SELECT id, name, slug, image_url, retail_price, selling_price
+       FROM products
+      WHERE is_active = 1 AND stock_qty > 0 AND id NOT IN (${inCart.map(() => '?').join(', ')})
+      ORDER BY (selling_price >= ?) DESC, ABS(selling_price - ?), id
+      LIMIT ${SUGGESTIONS}`,
+    [...inCart, remaining, remaining]
+  );
+  minimum.suggestions = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    slug: r.slug,
+    image_url: r.image_url,
+    retail_price: Number(r.retail_price),
+    selling_price: Number(r.selling_price),
+    discount_percent: discountPercent(r.retail_price, r.selling_price),
+    closes_gap: Number(r.selling_price) >= remaining,
+  }));
+  return minimum;
+}
 
 /** Current cart with line totals and a summary. Unavailable lines are flagged and left out of totals. */
 async function loadCart(userId) {
@@ -58,6 +100,7 @@ async function loadCart(userId) {
     items,
     // Offers count the plants that can actually be ordered.
     offer: await evaluateOffers(itemCount),
+    minimum: await minimumFor(round2(totalAmount), rows),
     summary: {
       item_count: itemCount,
       total_retail: round2(totalRetail),

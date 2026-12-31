@@ -49,6 +49,17 @@ const env = {
 
   whatsappNumber: (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, ''),
   lowStockThreshold: int(process.env.LOW_STOCK_THRESHOLD, 5),
+
+  // The smallest order the shop accepts, in rupees. 0 switches the rule off.
+  minOrderAmount: Math.max(0, int(process.env.MIN_ORDER_AMOUNT, 299)),
+
+  // Online payment (UPI apps, cards, netbanking). Leave the keys empty and the
+  // shop sells by WhatsApp QR code alone, exactly as before.
+  razorpay: {
+    keyId: (process.env.RAZORPAY_KEY_ID || '').trim(),
+    keySecret: (process.env.RAZORPAY_KEY_SECRET || '').trim(),
+    webhookSecret: (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim(),
+  },
 };
 
 module.exports = env;

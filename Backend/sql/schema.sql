@@ -192,3 +192,26 @@ CREATE TABLE IF NOT EXISTS site_visits (
   KEY idx_visits_seen (last_seen_at),
   KEY idx_visits_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- order_payments: money that came in online, through Razorpay (UPI apps,
+-- cards, netbanking). One row for each time a customer opened Razorpay's
+-- window for an order; it turns to 'paid' when the money is captured.
+-- An order paid by QR code on WhatsApp has no row here: the owner confirms
+-- those by hand, as before.
+CREATE TABLE IF NOT EXISTS order_payments (
+  id                   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id             INT UNSIGNED NOT NULL,
+  razorpay_order_id    VARCHAR(40)  NOT NULL,          -- order_..., made by Razorpay for this attempt
+  amount               DECIMAL(12,2) NOT NULL,         -- rupees the customer was asked to pay
+  status               ENUM('created', 'paid') NOT NULL DEFAULT 'created',
+  razorpay_payment_id  VARCHAR(40)  NULL,              -- pay_..., set once paid; quote it for a refund
+  method               VARCHAR(20)  NULL,              -- upi, card, netbanking, wallet
+  created_at           TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  paid_at              TIMESTAMP NULL DEFAULT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_payments_razorpay_order (razorpay_order_id),
+  KEY idx_payments_order (order_id),
+  CONSTRAINT fk_payments_order
+    FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

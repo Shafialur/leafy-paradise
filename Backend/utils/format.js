@@ -1,4 +1,5 @@
 const { query } = require('../config/db');
+const { summariesFor, onlineEnabled } = require('./payments');
 
 const inrWhole = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
@@ -115,6 +116,9 @@ async function loadOrders(where, params, { limit, offset } = {}) {
     });
   }
 
+  // Online payments, when there are any. An order paid on WhatsApp reads { status: 'none' }.
+  const [payments, onlineOn] = await Promise.all([summariesFor(ids), onlineEnabled()]);
+
   return orders.map((o) => ({
     id: o.id,
     order_code: o.order_code,
@@ -134,6 +138,11 @@ async function loadOrders(where, params, { limit, offset } = {}) {
     plant_count: byOrder.get(o.id).reduce((sum, item) => sum + item.quantity, 0),
     created_at: o.created_at,
     items: byOrder.get(o.id),
+    payment: {
+      ...payments.get(o.id),
+      // An unpaid, still-pending order can be paid online for as long as Razorpay is switched on.
+      can_pay_online: onlineOn && o.status === 'Pending' && payments.get(o.id).status !== 'paid' && Number(o.total_amount) >= 1,
+    },
   }));
 }
 
