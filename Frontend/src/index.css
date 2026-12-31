@@ -53,6 +53,10 @@
   --color-accent-soft: oklch(82% 0.115 348);   /* the pink on deep green, where the full pink is too dark to read */
   --color-blossom: oklch(94.8% 0.028 342.3);  /* Soft Blossom #FCE7F3 */
 
+  /* Festival gold, for occasions: lights on the emerald field, and the deeper tone that still reads on cream paper. */
+  --color-gold: oklch(87% 0.14 90);
+  --color-gold-deep: oklch(72% 0.15 78);
+
   /* States */
   --color-focus: oklch(52.7% 0.137 150.1);
   --color-error: oklch(52% 0.19 27);
@@ -101,6 +105,53 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0.55; }
   }
+
+  /* An occasion's decorations (see lib/occasions.js). All of them move by transform and opacity only. */
+  --animate-twinkle: twinkle 2.6s var(--ease-in-out) infinite;
+  --animate-sweep: sweep 7s var(--ease-in-out) infinite;
+  --animate-petal-fall: petal-fall 20s linear infinite;
+  --animate-petal-sway: petal-sway 4s var(--ease-in-out) infinite;
+  --animate-night-in: night-in 320ms var(--ease-out);
+  --animate-card-in: card-in 900ms var(--ease-out) both;
+  --animate-card-float: card-float 4.5s var(--ease-in-out) infinite;
+  --animate-scratch-hint: scratch-hint 2.2s var(--ease-in-out) infinite;
+
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.35; transform: scale(0.6); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes sweep {
+    0% { transform: translateX(-100%); }
+    45%, 100% { transform: translateX(100%); }
+  }
+  /* A column as tall as the hero slides down by its own height; the petal rides at its head. */
+  @keyframes petal-fall {
+    0% { transform: translateY(-6%); opacity: 0; }
+    8%, 86% { opacity: var(--petal-show, 0.7); }
+    100% { transform: translateY(104%); opacity: 0; }
+  }
+  @keyframes petal-sway {
+    0%, 100% { transform: translateX(-12px) rotate(-26deg); }
+    50% { transform: translateX(12px) rotate(34deg); }
+  }
+  @keyframes night-in {
+    from { opacity: 0; }
+  }
+  /* The gift card flies up from below the screen, turning, and settles with a small overshoot. */
+  @keyframes card-in {
+    0% { transform: translateY(80vh) rotate(-14deg) scale(0.8); opacity: 0; }
+    45% { opacity: 1; }
+    72% { transform: translateY(-1.5%) rotate(1.6deg) scale(1.02); }
+    100% { transform: none; opacity: 1; }
+  }
+  @keyframes card-float {
+    0%, 100% { transform: translateY(0) rotate(-1deg); }
+    50% { transform: translateY(-6px) rotate(1deg); }
+  }
+  @keyframes scratch-hint {
+    0%, 100% { transform: translateX(-34px) rotate(-8deg); }
+    50% { transform: translateX(34px) rotate(8deg); }
+  }
 }
 
 :root {
@@ -115,6 +166,7 @@
   --z-sticky-nav: 300;
   --z-modal: 400;
   --z-toast: 500;
+  --z-curtain: 600; /* an occasion's opening covers everything, briefly */
 }
 
 @layer base {
@@ -513,6 +565,40 @@
     overflow-x: clip;
     -webkit-mask-image: linear-gradient(90deg, var(--color-ink) calc(100% - var(--spacing) * 28), transparent);
     mask-image: linear-gradient(90deg, var(--color-ink) calc(100% - var(--spacing) * 28), transparent);
+  }
+
+  /* ---- Occasions: the festive layer that lib/occasions.js switches on by date ---- */
+  /* The celebration is drawn on a canvas, which reads its colours from here so they stay the brand's tokens. */
+  .bloom-tones {
+    --bloom-gold: var(--color-gold);
+    --bloom-gold-deep: var(--color-gold-deep);
+    --bloom-pink: var(--color-accent);
+    --bloom-pink-soft: var(--color-accent-soft);
+    --bloom-blossom: var(--color-blossom);
+    --bloom-cream: var(--color-field-ink);
+    --bloom-mint: var(--color-mint);
+    --bloom-sage: var(--color-field-muted);
+    --bloom-leaf: var(--color-leaf);
+    --bloom-leaf-deep: var(--color-leaf-deep);
+    --bloom-night: var(--color-field-2);
+  }
+  /* The night sky the opening plays on: the emerald field, deepening to ink at the edges. */
+  .night-garden {
+    background: radial-gradient(120% 85% at 50% 36%, var(--color-field) 0%, var(--color-field-2) 48%, var(--color-ink) 100%);
+  }
+  /* The top bar during an occasion: a band of gold light crosses it now and then. */
+  .festive-bar {
+    position: relative;
+    overflow: hidden;
+  }
+  .festive-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent 42%, color-mix(in oklab, var(--color-gold) 28%, transparent) 50%, transparent 58%);
+    transform: translateX(-100%);
+    animation: var(--animate-sweep);
   }
 
   /* ---- Admin: denser controls, tables and switches ---- */

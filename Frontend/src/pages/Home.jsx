@@ -13,6 +13,7 @@ import PlantImage from '../components/PlantImage';
 import ProductGrid from '../components/ProductGrid';
 import Reassurance from '../components/Reassurance';
 import OfferBand from '../components/OfferBand';
+import { OccasionPetals, OccasionPill } from '../components/OccasionGreeting';
 import OrderingSteps from '../components/OrderingSteps';
 import ContactSection from '../components/ContactSection';
 import WhatsAppIcon from '../components/WhatsAppIcon';
@@ -87,6 +88,8 @@ function Hero({ featured, loading }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
         >
+          {/* On an occasion, its greeting sits above the headline and opens the celebration again. */}
+          <OccasionPill />
           <h1 className="max-w-[12ch] text-display">{site.tagline}</h1>
           <p className="mt-6 max-w-[42ch] text-lead text-ink-2">
             Nursery-grown plants priced below retail MRP, packed safely and delivered across India.
@@ -166,6 +169,8 @@ function Hero({ featured, loading }) {
           </motion.div>
         </div>
       </div>
+      {/* After the photographs and before the headline in depth: petals fall in front of one and behind the other. */}
+      <OccasionPetals />
       </div>
       <Reassurance />
     </section>

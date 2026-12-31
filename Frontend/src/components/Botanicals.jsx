@@ -35,3 +35,12 @@ export function SprigShape({ className = '' }) {
     </svg>
   );
 }
+
+/** A four-pointed star, for the twinkle of an occasion. */
+export function StarShape({ className = '' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
+      <path fill="currentColor" d="M12 0C12.9 7 17 11.1 24 12C17 12.9 12.9 17 12 24C11.1 17 7 12.9 0 12C7 11.1 11.1 7 12 0Z" />
+    </svg>
+  );
+}

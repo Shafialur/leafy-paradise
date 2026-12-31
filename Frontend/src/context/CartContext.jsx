@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../lib/api';
 import { rupees } from '../lib/format';
+import { CART_ADD_EVENT } from '../lib/occasions';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
@@ -63,6 +64,8 @@ export function CartProvider({ children }) {
           try {
             const { data } = await api.post('/cart', { product_id: product.id, quantity });
             setCart(data);
+            // Heard by the festive layer, which throws a few petals during an occasion.
+            window.dispatchEvent(new Event(CART_ADD_EVENT));
             // The add that carries a small cart past the minimum order is worth saying out loud.
             const crossed = before.items.length > 0 && before.minimum?.reached === false && data.minimum?.reached;
             toast.success(

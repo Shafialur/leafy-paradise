@@ -5,6 +5,7 @@ import ScrollLeaf from './ScrollLeaf';
 import Footer from './Footer';
 import CartDrawer from './CartDrawer';
 import FloatingWhatsApp from './FloatingWhatsApp';
+import OccasionShow from './OccasionShow';
 
 /** Chrome shared by every customer page. */
 export default function StoreLayout() {
@@ -29,6 +30,8 @@ export default function StoreLayout() {
       <CartDrawer />
       <ScrollLeaf />
       <FloatingWhatsApp />
+      {/* The festive layer of an occasion (lib/occasions.js). Nothing on an ordinary day. */}
+      <OccasionShow />
     </>
   );
 }
