@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ChevronDown, Download, Gift, Pencil, Printer, Search } from 'lucide-react';
+import { BadgeCheck, ChevronDown, Download, Gift, Pencil, Printer, Search } from 'lucide-react';
 import api from '../../lib/api';
 import useApi from '../../hooks/useApi';
 import useDebounced from '../../hooks/useDebounced';
 import useTitle from '../../hooks/useTitle';
 import { useToast } from '../../context/ToastContext';
 import { plural, rupees } from '../../lib/format';
-import { addressText, dayHeading, istDay, istTime, orderText, shiftDay } from '../../lib/orderText';
+import { addressText, dayHeading, istDateTime, istDay, istTime, orderText, shiftDay } from '../../lib/orderText';
+import { paidBy } from '../../lib/site';
 import { downloadBlob } from '../../lib/download';
 import { printOrders } from '../../lib/printOrders';
 import { ChatButton, STATUSES, StatusSelect } from './orderParts';
@@ -339,6 +340,8 @@ export default function Orders() {
 function OrderRow({ order, selected, expanded, onSelect, onToggle, onChanged, onEdit }) {
   const detailsId = `order-details-${order.id}`;
   const cancelled = order.status === 'Cancelled';
+  const payment = order.payment || { status: 'none' };
+  const paidOnline = payment.status === 'paid';
 
   return (
     <li data-order={order.order_code} className={selected ? 'bg-mint/50' : ''}>
@@ -370,7 +373,11 @@ function OrderRow({ order, selected, expanded, onSelect, onToggle, onChanged, on
           )}
         </p>
 
-        <p className={`tabular text-right font-semibold ${cancelled ? 'text-muted line-through' : 'text-ink'}`}>{rupees(order.total_amount)}</p>
+        <p className="text-right leading-tight">
+          <span className={`tabular block font-semibold ${cancelled ? 'text-muted line-through' : 'text-ink'}`}>{rupees(order.total_amount)}</span>
+          {/* Money that came in through Razorpay: no need to wait for a WhatsApp screenshot. */}
+          {paidOnline && <span className="block whitespace-nowrap text-[0.8125rem] font-semibold text-leaf">Paid online</span>}
+        </p>
 
         {/* On a narrow page the status sits beside the order code; on a wide one it has its own column. */}
         <div className="col-start-3 row-start-1 @4xl:col-start-auto @4xl:row-start-auto">
@@ -420,6 +427,41 @@ function OrderRow({ order, selected, expanded, onSelect, onToggle, onChanged, on
             )}
             {order.tracking_id && (
               <p className="tabular mt-2 text-sm font-semibold text-field">DTDC tracking ID {order.tracking_id}</p>
+            )}
+
+            {paidOnline && (
+              <div className="mt-4 rounded-field bg-mint p-3 text-sm" data-payment="paid">
+                <p className="flex items-center gap-1.5 font-semibold text-field">
+                  <BadgeCheck size={16} className="shrink-0 text-leaf" aria-hidden="true" />
+                  <span>
+                    Paid online: <span className="tabular">{rupees(payment.amount)}</span>
+                    {payment.method ? ` by ${paidBy(payment.method)}` : ''}
+                  </span>
+                </p>
+                <p className="tabular mt-1 text-ink-2">{istDateTime(payment.paid_at)}</p>
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2">
+                  <span>
+                    Razorpay payment <span className="tabular select-all font-semibold text-ink">{payment.payment_id}</span>
+                  </span>
+                  <CopyButton text={payment.payment_id} label="Copy" className="link-quiet inline-flex min-h-8 items-center gap-1.5" />
+                </p>
+                {payment.paid_count > 1 && (
+                  <p className="mt-2 font-semibold text-warn">
+                    The customer paid {payment.paid_count} times. Refund the extra payment in your Razorpay dashboard.
+                  </p>
+                )}
+                {payment.paid_count === 1 && payment.amount !== order.total_amount && !cancelled && (
+                  <p className="mt-2 font-semibold text-warn">
+                    The order total is now <span className="tabular">{rupees(order.total_amount)}</span>. Settle the difference with the customer.
+                  </p>
+                )}
+                {cancelled && <p className="mt-2 font-semibold text-warn">This order is cancelled. Refund this payment in your Razorpay dashboard.</p>}
+              </div>
+            )}
+            {payment.status === 'started' && !cancelled && order.status === 'Pending' && (
+              <p className="mt-4 rounded-field bg-warn-soft p-3 text-sm text-warn" data-payment="started">
+                The customer opened online payment and has not paid yet. A WhatsApp message may help them finish.
+              </p>
             )}
           </div>
 

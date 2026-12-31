@@ -177,7 +177,10 @@ export default function Overview() {
                       <span className="tabular block text-sm text-muted">{order.phone}</span>
                     </td>
                     <td className="text-ink-2">{plural(order.items.reduce((n, item) => n + item.quantity, 0), 'plant')}</td>
-                    <td className="num font-semibold text-ink">{rupees(order.total_amount)}</td>
+                    <td className="num">
+                      <span className="block font-semibold text-ink">{rupees(order.total_amount)}</span>
+                      {order.payment?.status === 'paid' && <span className="block whitespace-nowrap text-[0.8125rem] font-semibold text-leaf">Paid online</span>}
+                    </td>
                     <td>
                       <StatusSelect order={order} onChanged={onOrderChanged} />
                     </td>

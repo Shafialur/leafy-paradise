@@ -16,7 +16,7 @@ function slip(order) {
         <span>${escapeHtml(site.phoneDisplay)}</span>
       </header>
       <p class="code">Order ${escapeHtml(order.order_code)}</p>
-      <p class="meta">${escapeHtml(istDateTime(order.created_at))} | ${escapeHtml(order.status)}</p>
+      <p class="meta">${escapeHtml(istDateTime(order.created_at))} | ${escapeHtml(order.status)}${order.payment?.status === 'paid' ? ' | Paid online' : ''}</p>
 
       <div class="to">
         <p class="label">Deliver to</p>

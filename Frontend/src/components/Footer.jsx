@@ -4,10 +4,13 @@ import WhatsAppIcon from './WhatsAppIcon';
 import InstagramIcon from './InstagramIcon';
 import { useCatalog } from '../context/CatalogContext';
 import { useMotionPref } from '../context/MotionContext';
+import { useOffers } from '../context/OffersContext';
+import { rupees } from '../lib/format';
 import { site, whatsappLink } from '../lib/site';
 
 export default function Footer() {
   const { categories } = useCatalog();
+  const { checkout: rules } = useOffers();
   const { reduce, setMotion } = useMotionPref();
 
   return (
@@ -71,7 +74,8 @@ export default function Footer() {
         <div>
           <h2 className="font-sans text-sm font-semibold text-field-muted">Good to know</h2>
           <ul className="mt-4 space-y-3">
-            <li>QR payment before dispatch</li>
+            <li>{rules.online_payment ? 'Pay online or by WhatsApp QR, before dispatch' : 'QR payment before dispatch'}</li>
+            {rules.min_order_amount > 0 && <li className="tabular">Orders start at {rupees(rules.min_order_amount)}</li>}
             <li>Next-day dispatch by {site.courier.name}</li>
             <li>No returns on plants</li>
             <li>

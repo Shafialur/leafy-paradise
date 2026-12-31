@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { LoaderCircle, PackageX, QrCode, ShoppingBag, Trash2 } from 'lucide-react';
+import { LoaderCircle, Lock, PackageX, QrCode, ShoppingBag, Trash2 } from 'lucide-react';
 import api from '../lib/api';
 import useTitle from '../hooks/useTitle';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useOffers } from '../context/OffersContext';
 import PlantImage from '../components/PlantImage';
 import PageNav from '../components/PageNav';
 import QtyStepper from '../components/QtyStepper';
 import OfferProgress from '../components/OfferProgress';
+import MinimumNudge from '../components/MinimumNudge';
+import PaymentChoice from '../components/PaymentChoice';
 import { EmptyState } from '../components/StateBlocks';
 import { rupees } from '../lib/format';
-import { policy, site } from '../lib/site';
+import { loadRazorpay } from '../lib/razorpay';
+import { onlineSoon, policy, site } from '../lib/site';
 
 function normalisePhone(value) {
   let digits = String(value).replace(/[\s\-()+]/g, '');
@@ -31,17 +35,48 @@ const RULES = {
 };
 const FIELD_ORDER = ['customer_name', 'phone', 'address', 'city', 'pincode'];
 
+// WhatsApp is chosen to begin with. A customer who paid online last time gets that again.
+const WAY_KEY = 'lp_pay_way';
+function rememberedWay() {
+  try {
+    return localStorage.getItem(WAY_KEY) === 'online' ? 'online' : 'whatsapp';
+  } catch {
+    return 'whatsapp';
+  }
+}
+
 export default function CheckoutPage() {
   useTitle('Checkout');
   const navigate = useNavigate();
   const { user, checking, openAuth } = useAuth();
   const { cart, loading: cartLoading, clearLocal, refresh, setQuantity, remove, isBusy } = useCart();
+  const { checkout: rules, ready: rulesKnown } = useOffers();
   const formRef = useRef(null);
 
   const [form, setForm] = useState({ customer_name: '', phone: '', address: '', city: '', pincode: '', notes: '' });
   const [touched, setTouched] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState(null);
+  const [way, setWay] = useState(rememberedWay);
+
+  // With online payment switched off there is one way to pay, and nothing to choose.
+  const payOnline = rules.online_payment && way === 'online';
+  // Until it is switched on, the online card is shown as on its way (once the shop has said it really is off).
+  const onlineComing = rulesKnown && !rules.online_payment && onlineSoon.announce;
+
+  function chooseWay(next) {
+    setWay(next);
+    try {
+      localStorage.setItem(WAY_KEY, next);
+    } catch {
+      /* Private browsing: the choice still holds for this order. */
+    }
+  }
+
+  // Fetch Razorpay's window while the address is being typed, so it opens at once.
+  useEffect(() => {
+    if (payOnline) loadRazorpay().catch(() => {});
+  }, [payOnline]);
 
   // Start with what the account already knows.
   useEffect(() => {
@@ -87,9 +122,11 @@ export default function CheckoutPage() {
         notes: form.notes.trim() || undefined,
       });
       clearLocal();
+      // The order is saved either way. Paying online happens on its own page, which opens
+      // Razorpay straight away, so a payment that is interrupted can simply be picked up again.
       navigate(`/order/${data.order.order_code}`, {
         replace: true,
-        state: { order: data.order, whatsappText: data.whatsapp.text },
+        state: { order: data.order, whatsappText: data.whatsapp.text, pay: payOnline },
       });
     } catch (err) {
       setFailure(err);
@@ -118,8 +155,10 @@ export default function CheckoutPage() {
     );
   }
 
-  const { items, summary } = cart;
+  const { items, summary, minimum } = cart;
   const available = items.filter((item) => item.is_available);
+  // Under the shop's smallest order: the summary shows how to finish it, and the order waits.
+  const short = Boolean(minimum) && !minimum.reached;
 
   if (!cartLoading && !checking && items.length === 0) {
     return (
@@ -145,7 +184,9 @@ export default function CheckoutPage() {
       <PageNav className="mb-2" />
       <h1 className="text-page">Checkout</h1>
       <p className="mt-1.5 max-w-[60ch] text-ink-2">
-        Tell us where to send your plants. After you place the order you pay by QR code on WhatsApp, and then we dispatch.
+        {rules.online_payment
+          ? 'Tell us where to send your plants and choose how to pay. We dispatch the day after your payment.'
+          : 'Tell us where to send your plants. After you place the order you pay by QR code on WhatsApp, and then we dispatch.'}
       </p>
 
       <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
@@ -213,6 +254,27 @@ export default function CheckoutPage() {
               </p>
             </div>
           </div>
+
+          {(rules.online_payment || onlineComing) && (
+            <section className="mt-8">
+              <h2 id="pay-title" className="text-title">
+                {rules.online_payment ? 'How would you like to pay?' : 'How you pay'}
+              </h2>
+              <p className="mt-1.5 text-ink-2">
+                {rules.online_payment
+                  ? 'Two safe ways. Pick the one that suits you, and we dispatch as soon as you have paid.'
+                  : 'By QR code on WhatsApp for now. Paying online, right here, is on its way.'}
+              </p>
+              <PaymentChoice
+                value={rules.online_payment ? way : 'whatsapp'}
+                onChange={chooseWay}
+                soon={!rules.online_payment}
+                labelledBy="pay-title"
+                disabled={submitting}
+                className="mt-5"
+              />
+            </section>
+          )}
         </form>
 
         <aside className="lg:col-span-5" aria-labelledby="summary-title">
@@ -298,15 +360,29 @@ export default function CheckoutPage() {
               </div>
             )}
 
+            {/* A small order is helped over the line here, with plants that finish it in one tap. */}
+            <MinimumNudge minimum={minimum} className="mt-5" />
+
             <OfferProgress offer={cart.offer} className="mt-5" />
 
             {/* The two rules of buying, said plainly right where the order is placed. */}
             <ul className="mt-5 space-y-2.5 rounded-field bg-mint p-4 text-sm text-ink">
               <li className="flex gap-2.5">
-                <QrCode size={18} className="mt-0.5 shrink-0 text-leaf" aria-hidden="true" />
-                <span>
-                  You pay next, on WhatsApp. {site.owner.split(' ')[0]} sends the Leafy Paradise QR code, and {site.courier.name} collects your plants the day after you pay.
-                </span>
+                {payOnline ? (
+                  <>
+                    <Lock size={18} className="mt-0.5 shrink-0 text-leaf" aria-hidden="true" />
+                    <span>
+                      You pay next, in Razorpay's secure window: any UPI app, card or netbanking. {site.courier.name} collects your plants the day after you pay.
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <QrCode size={18} className="mt-0.5 shrink-0 text-leaf" aria-hidden="true" />
+                    <span>
+                      You pay next, on WhatsApp. {site.ownerFirst} sends the Leafy Paradise QR code, and {site.courier.name} collects your plants the day after you pay.
+                    </span>
+                  </>
+                )}
               </li>
               <li className="flex gap-2.5">
                 <PackageX size={18} className="mt-0.5 shrink-0 text-leaf" aria-hidden="true" />
@@ -314,18 +390,40 @@ export default function CheckoutPage() {
               </li>
             </ul>
 
-            <button
-              type="submit"
-              form="checkout-form"
-              className="btn btn-primary mt-5 w-full"
-              disabled={submitting || summary.has_unavailable_items || available.length === 0}
-              aria-busy={submitting}
-            >
-              {submitting && <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />}
-              Place order
-            </button>
-            {summary.has_unavailable_items && (
+            {short && !summary.has_unavailable_items ? (
+              <Link to="/plants" className="btn btn-primary mt-5 w-full">
+                Add more plants
+              </Link>
+            ) : (
+              <button
+                type="submit"
+                form="checkout-form"
+                className="btn btn-primary mt-5 w-full"
+                disabled={submitting || summary.has_unavailable_items || available.length === 0}
+                aria-busy={submitting}
+              >
+                {submitting ? (
+                  <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  payOnline && <Lock size={18} aria-hidden="true" />
+                )}
+                {payOnline ? (
+                  <span>
+                    Pay <span className="tabular">{rupees(summary.total_amount)}</span>
+                  </span>
+                ) : (
+                  'Place order'
+                )}
+              </button>
+            )}
+            {summary.has_unavailable_items ? (
               <p className="mt-3 text-center text-sm text-muted">Remove or reduce the highlighted plants to continue.</p>
+            ) : (
+              short && (
+                <p className="mt-3 text-center text-sm text-muted">
+                  <span className="tabular">{rupees(minimum.remaining)}</span> more and you can place this order.
+                </p>
+              )
             )}
           </div>
         </aside>

@@ -1,16 +1,17 @@
 import { Link } from 'react-router';
-import { Package } from 'lucide-react';
+import { Lock, Package } from 'lucide-react';
 import useApi from '../hooks/useApi';
 import useTitle from '../hooks/useTitle';
 import { useAuth } from '../context/AuthContext';
 import OrderSummary from '../components/OrderSummary';
 import PageNav from '../components/PageNav';
+import PaidTag from '../components/PaidTag';
 import StatusBadge from '../components/StatusBadge';
 import TrackingNote from '../components/TrackingNote';
 import WhatsAppIcon from '../components/WhatsAppIcon';
 import { EmptyState, ErrorState } from '../components/StateBlocks';
 import { buildOrderMessage } from '../lib/orderMessage';
-import { formatDate } from '../lib/format';
+import { formatDate, rupees } from '../lib/format';
 import { whatsappLink } from '../lib/site';
 
 export default function OrdersPage() {
@@ -67,7 +68,10 @@ export default function OrdersPage() {
                 <h2 className="tabular text-title">{order.order_code}</h2>
                 <p className="text-sm text-muted">Placed on {formatDate(order.created_at)}</p>
               </div>
-              <StatusBadge status={order.status} />
+              <div className="flex flex-wrap items-center gap-2">
+                <PaidTag order={order} />
+                <StatusBadge status={order.status} />
+              </div>
             </div>
             <div className="mt-4">
               <OrderSummary order={order} />
@@ -75,6 +79,19 @@ export default function OrdersPage() {
             <TrackingNote order={order} />
             {order.status === 'Pending' && (
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+                {/* Both ways to pay, side by side. Online opens on the order's own page. */}
+                {order.payment?.can_pay_online && (
+                  <Link
+                    className="btn btn-primary w-full whitespace-nowrap sm:w-auto"
+                    to={`/order/${order.order_code}`}
+                    state={{ order, pay: true }}
+                  >
+                    <Lock size={18} aria-hidden="true" />
+                    <span>
+                      Pay <span className="tabular">{rupees(order.total_amount)}</span> online
+                    </span>
+                  </Link>
+                )}
                 <a
                   className="btn btn-quiet w-full whitespace-nowrap sm:w-auto"
                   href={whatsappLink(buildOrderMessage(order))}

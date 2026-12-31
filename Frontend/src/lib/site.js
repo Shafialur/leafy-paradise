@@ -52,5 +52,26 @@ export function whatsappTo(phone, text) {
  */
 export const policy = {
   payment: 'Payment comes before dispatch, by QR code on WhatsApp.',
+  // Used instead of `payment` once paying online is switched on (see useOffers().checkout).
+  paymentWithOnline: 'Payment comes before dispatch: online by UPI or card, or by QR code on WhatsApp.',
   returns: "Plants are living things, so we can't take returns.",
 };
+
+/**
+ * Paying online is announced at checkout before it is switched on, so customers
+ * know it is coming. The announcement gives way to the real option by itself on
+ * the day the shop can take online payments (useOffers().checkout.online_payment).
+ * `when` is a promise made in public, read as "Arriving in ...": change it here
+ * if the date moves, or set `announce` to false to say nothing at all.
+ */
+export const onlineSoon = {
+  announce: true,
+  when: '3 to 4 working days',
+};
+
+/** How a payment made online reads to a person: "UPI", "Card". */
+const PAID_BY = { upi: 'UPI', card: 'Card', netbanking: 'Netbanking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
+
+export function paidBy(method) {
+  return PAID_BY[method] || 'Online';
+}

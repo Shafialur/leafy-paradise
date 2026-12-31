@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, CircleAlert, Droplets, Gauge, Gift, Heart, HeartCrack, LoaderCircle, Minus, Plus, PackageX, ShoppingBag, Sun, Truck, X, ZoomIn } from 'lucide-react';
+import { Check, CircleAlert, Droplets, Gauge, Gift, Heart, HeartCrack, LoaderCircle, Minus, Plus, PackageCheck, PackageX, ShoppingBag, Sun, Truck, X, ZoomIn } from 'lucide-react';
 import useApi from '../hooks/useApi';
 import useDialog from '../hooks/useDialog';
 import useTitle from '../hooks/useTitle';
@@ -46,7 +46,7 @@ export default function ProductPage() {
 function ProductView({ plant }) {
   const { add, isBusy } = useCart();
   const { has, toggle } = useWishlist();
-  const { primary: offer } = useOffers();
+  const { primary: offer, checkout: rules } = useOffers();
   const [quantity, setQuantity] = useState(1);
   const saved = has(plant.id);
   const busy = isBusy(plant.id);
@@ -201,8 +201,18 @@ function ProductView({ plant }) {
               </li>
               <li className="flex items-start gap-3">
                 <WhatsAppIcon size={20} className="mt-0.5 shrink-0 text-leaf" />
-                Order here, then pay by QR code on WhatsApp. We dispatch once you have paid.
+                {rules.online_payment
+                  ? 'Order here, then pay online by UPI or card, or by QR code on WhatsApp. We dispatch once you have paid.'
+                  : 'Order here, then pay by QR code on WhatsApp. We dispatch once you have paid.'}
               </li>
+              {rules.min_order_amount > 0 && (
+                <li className="flex items-start gap-3">
+                  <PackageCheck size={20} className="mt-0.5 shrink-0 text-leaf" aria-hidden="true" />
+                  <span>
+                    Orders start at <span className="tabular">{rupees(rules.min_order_amount)}</span>. Mix any plants to get there.
+                  </span>
+                </li>
+              )}
               <li className="flex items-start gap-3">
                 <PackageX size={20} className="mt-0.5 shrink-0 text-leaf" aria-hidden="true" />
                 {policy.returns} Ask us anything before you pay.

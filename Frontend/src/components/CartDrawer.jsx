@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Gift, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import PlantImage from './PlantImage';
 import OfferProgress from './OfferProgress';
+import MinimumNudge from './MinimumNudge';
 import useDialog from '../hooks/useDialog';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -12,10 +13,12 @@ import { plural, rupees } from '../lib/format';
 export default function CartDrawer() {
   const { cart, count, drawerOpen, closeDrawer, setQuantity, remove, isBusy } = useCart();
   const { user, openAuth, requireAuth } = useAuth();
-  const { primary: runningOffer } = useOffers();
+  const { primary: runningOffer, checkout: rules } = useOffers();
   const navigate = useNavigate();
   const ref = useDialog(drawerOpen, closeDrawer);
   const { items, summary } = cart;
+  // Under the shop's smallest order: the cart helps the customer finish it, and checkout waits.
+  const short = Boolean(cart.minimum) && !cart.minimum.reached;
 
   function goTo(path) {
     closeDrawer();
@@ -95,69 +98,75 @@ export default function CartDrawer() {
               </div>
             ) : (
               <>
-                <ul className="flex-1 divide-y divide-rule overflow-y-auto overscroll-contain px-5 sm:px-6">
-                  {items.map((item) => {
-                    const busy = isBusy(item.product_id);
-                    return (
-                      <li key={item.product_id} className={`flex gap-4 py-5 ${busy ? 'opacity-60' : ''} transition-opacity duration-200`}>
-                        <Link to={`/plant/${item.slug}`} onClick={closeDrawer} className="shrink-0 rounded-inner" tabIndex={-1} aria-hidden="true">
-                          <PlantImage src={item.image_url} alt="" widths={[160, 240]} sizes="80px" className="h-25 w-20 rounded-inner" />
-                        </Link>
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <div className="flex items-start justify-between gap-3">
-                            <Link to={`/plant/${item.slug}`} onClick={closeDrawer} className="font-display text-lg leading-tight text-field hover:text-leaf">
-                              {item.name}
-                            </Link>
-                            <p className="price shrink-0">{rupees(item.line_total)}</p>
-                          </div>
-                          <p className="tabular mt-1 text-sm text-muted">
-                            {rupees(item.selling_price)} each
-                            {item.discount_percent > 0 && <span className="mrp ml-2">{rupees(item.retail_price)}</span>}
-                          </p>
-                          {item.problem && <p className="mt-1 text-sm font-semibold text-error">{item.problem}</p>}
+                {/* The plants and, under them, the help for a small cart scroll together; the totals stay put. */}
+                <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6">
+                  <ul className="divide-y divide-rule">
+                    {items.map((item) => {
+                      const busy = isBusy(item.product_id);
+                      return (
+                        <li key={item.product_id} className={`flex gap-4 py-5 ${busy ? 'opacity-60' : ''} transition-opacity duration-200`}>
+                          <Link to={`/plant/${item.slug}`} onClick={closeDrawer} className="shrink-0 rounded-inner" tabIndex={-1} aria-hidden="true">
+                            <PlantImage src={item.image_url} alt="" widths={[160, 240]} sizes="80px" className="h-25 w-20 rounded-inner" />
+                          </Link>
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <div className="flex items-start justify-between gap-3">
+                              <Link to={`/plant/${item.slug}`} onClick={closeDrawer} className="font-display text-lg leading-tight text-field hover:text-leaf">
+                                {item.name}
+                              </Link>
+                              <p className="price shrink-0">{rupees(item.line_total)}</p>
+                            </div>
+                            <p className="tabular mt-1 text-sm text-muted">
+                              {rupees(item.selling_price)} each
+                              {item.discount_percent > 0 && <span className="mrp ml-2">{rupees(item.retail_price)}</span>}
+                            </p>
+                            {item.problem && <p className="mt-1 text-sm font-semibold text-error">{item.problem}</p>}
 
-                          <div className="mt-auto flex items-center justify-between pt-3">
-                            <div className="inline-flex items-center rounded-full border border-rule bg-surface">
+                            <div className="mt-auto flex items-center justify-between pt-3">
+                              <div className="inline-flex items-center rounded-full border border-rule bg-surface">
+                                <button
+                                  type="button"
+                                  className="icon-btn size-10"
+                                  disabled={busy || item.quantity <= 1}
+                                  onClick={() => setQuantity(item.product_id, item.quantity - 1)}
+                                  aria-label={`Reduce quantity of ${item.name}`}
+                                >
+                                  <Minus size={16} aria-hidden="true" />
+                                </button>
+                                <span className="tabular w-8 text-center font-semibold" aria-live="polite" aria-label={`Quantity ${item.quantity}`}>
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="icon-btn size-10"
+                                  disabled={busy || item.quantity >= item.stock_qty}
+                                  onClick={() => setQuantity(item.product_id, item.quantity + 1)}
+                                  aria-label={`Increase quantity of ${item.name}`}
+                                >
+                                  <Plus size={16} aria-hidden="true" />
+                                </button>
+                              </div>
                               <button
                                 type="button"
-                                className="icon-btn size-10"
-                                disabled={busy || item.quantity <= 1}
-                                onClick={() => setQuantity(item.product_id, item.quantity - 1)}
-                                aria-label={`Reduce quantity of ${item.name}`}
+                                className="icon-btn text-muted"
+                                disabled={busy}
+                                onClick={() => remove(item.product_id)}
+                                aria-label={`Remove ${item.name} from cart`}
                               >
-                                <Minus size={16} aria-hidden="true" />
-                              </button>
-                              <span className="tabular w-8 text-center font-semibold" aria-live="polite" aria-label={`Quantity ${item.quantity}`}>
-                                {item.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                className="icon-btn size-10"
-                                disabled={busy || item.quantity >= item.stock_qty}
-                                onClick={() => setQuantity(item.product_id, item.quantity + 1)}
-                                aria-label={`Increase quantity of ${item.name}`}
-                              >
-                                <Plus size={16} aria-hidden="true" />
+                                <Trash2 size={18} aria-hidden="true" />
                               </button>
                             </div>
-                            <button
-                              type="button"
-                              className="icon-btn text-muted"
-                              disabled={busy}
-                              onClick={() => remove(item.product_id)}
-                              aria-label={`Remove ${item.name} from cart`}
-                            >
-                              <Trash2 size={18} aria-hidden="true" />
-                            </button>
                           </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <MinimumNudge minimum={cart.minimum} onNavigate={closeDrawer} className="mb-4 mt-1" />
+                  {/* While the cart is small the gift offer sits with the nudge, leaving the plants more room. */}
+                  {short && <OfferProgress offer={cart.offer} className="mb-5" />}
+                </div>
 
                 <footer className="border-t border-rule bg-surface px-5 py-5 sm:px-6">
-                  <OfferProgress offer={cart.offer} className="mb-4" />
+                  {!short && <OfferProgress offer={cart.offer} className="mb-4" />}
                   <dl className="space-y-2">
                     {summary.savings > 0 && (
                       <>
@@ -176,18 +185,32 @@ export default function CartDrawer() {
                       <dd className="price text-2xl">{rupees(summary.total_amount)}</dd>
                     </div>
                   </dl>
-                  <button
-                    type="button"
-                    className="btn btn-primary mt-4 w-full"
-                    disabled={summary.has_unavailable_items}
-                    onClick={checkout}
-                  >
-                    Checkout
-                  </button>
+                  {short && !summary.has_unavailable_items ? (
+                    <button type="button" className="btn btn-primary mt-4 w-full" onClick={() => goTo('/plants')}>
+                      Add more plants
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary mt-4 w-full"
+                      disabled={summary.has_unavailable_items}
+                      onClick={checkout}
+                    >
+                      Checkout
+                    </button>
+                  )}
                   <p className="mt-3 text-center text-sm text-muted">
-                    {summary.has_unavailable_items
-                      ? 'Fix the highlighted plants to continue.'
-                      : 'You pay after ordering, by QR code on WhatsApp.'}
+                    {summary.has_unavailable_items ? (
+                      'Fix the highlighted plants to continue.'
+                    ) : short ? (
+                      <>
+                        <span className="tabular">{rupees(cart.minimum.remaining)}</span> more and you can check out.
+                      </>
+                    ) : rules.online_payment ? (
+                      'You pay after ordering: online, or by QR code on WhatsApp.'
+                    ) : (
+                      'You pay after ordering, by QR code on WhatsApp.'
+                    )}
                   </p>
                 </footer>
               </>

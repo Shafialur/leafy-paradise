@@ -22,3 +22,14 @@ export function buildOrderMessage(order) {
   if (order.notes) lines.push('', `Note: ${order.notes}`);
   return lines.join('\n');
 }
+
+/** The message a customer who has paid online can send: which order, how much, and the payment to look up. */
+export function buildPaidMessage(order) {
+  return [
+    `Hi Leafy Paradise, I have paid online for my order.`,
+    '',
+    `*Order ${order.order_code}*`,
+    `Paid: ${rupees(order.payment.amount)}`,
+    `Payment ID: ${order.payment.payment_id}`,
+  ].join('\n');
+}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import api from '../../lib/api';
+import { rupees } from '../../lib/format';
 import { whatsappTo } from '../../lib/site';
 import { useToast } from '../../context/ToastContext';
 import WhatsAppIcon from '../../components/WhatsAppIcon';
@@ -72,6 +73,13 @@ export function StatusSelect({ order, onChanged }) {
       >
         <p>The plants in this order go back into stock.</p>
         <p>A cancelled order cannot be reopened.</p>
+        {order.payment?.status === 'paid' && (
+          <p className="rounded-field bg-warn-soft p-3 text-sm text-warn">
+            This order was paid online: <span className="tabular font-semibold">{rupees(order.payment.amount)}</span>. Cancelling here does not send
+            the money back. Refund it in your Razorpay dashboard, payment{' '}
+            <span className="tabular select-all font-semibold">{order.payment.payment_id}</span>.
+          </p>
+        )}
       </ConfirmDialog>
     </>
   );

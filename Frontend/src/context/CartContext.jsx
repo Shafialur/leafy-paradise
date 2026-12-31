@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../lib/api';
+import { rupees } from '../lib/format';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 
@@ -7,6 +8,8 @@ const CartContext = createContext(null);
 const EMPTY = {
   items: [],
   offer: null,
+  // Where the cart stands against the shop's smallest order: { amount, remaining, reached, suggestions }.
+  minimum: null,
   summary: { item_count: 0, total_retail: 0, total_amount: 0, savings: 0, has_unavailable_items: false },
 };
 
@@ -17,6 +20,9 @@ export function CartProvider({ children }) {
   const [loading, setLoading] = useState(false);
   const [busyIds, setBusyIds] = useState(() => new Set());
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The cart as it is right now, for callbacks that outlive a render.
+  const cartRef = useRef(cart);
+  cartRef.current = cart;
 
   const setBusy = useCallback((id, on) => {
     setBusyIds((prev) => {
@@ -53,12 +59,18 @@ export function CartProvider({ children }) {
       requireAuth(
         async () => {
           setBusy(product.id, true);
+          const before = cartRef.current;
           try {
             const { data } = await api.post('/cart', { product_id: product.id, quantity });
             setCart(data);
-            toast.success(`${product.name} added to your cart.`, {
-              action: { label: 'View cart', onClick: () => setDrawerOpen(true) },
-            });
+            // The add that carries a small cart past the minimum order is worth saying out loud.
+            const crossed = before.items.length > 0 && before.minimum?.reached === false && data.minimum?.reached;
+            toast.success(
+              crossed
+                ? `${product.name} added. That takes you past ${rupees(data.minimum.amount)}, so your order is ready to place.`
+                : `${product.name} added to your cart.`,
+              { action: { label: 'View cart', onClick: () => setDrawerOpen(true) } }
+            );
             return true;
           } catch (err) {
             toast.error(err.message);

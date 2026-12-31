@@ -46,6 +46,7 @@ export function orderText(order) {
     lines.push(`${i + 1}. ${item.product_name} x ${item.quantity} = ${rupees(item.line_total)}`);
   });
   lines.push('', `Total: ${rupees(order.total_amount)}`);
+  if (order.payment?.status === 'paid') lines.push(`Paid online: ${rupees(order.payment.amount)} (Razorpay ${order.payment.payment_id})`);
   if (order.gift_note) lines.push(`Free gift: ${order.gift_note}`);
   if (order.tracking_id) lines.push(`DTDC tracking ID: ${order.tracking_id}`);
   if (order.notes) lines.push(`Note: ${order.notes}`);
